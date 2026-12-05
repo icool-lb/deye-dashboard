@@ -106,7 +106,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
 
   <!-- stations -->
   <section id="listView">
-    <div class="topnav"><button onclick="showMap()">🗺️ الخريطة</button><button onclick="showFleet()">ترتيب الأداء</button><button class="or" onclick="showAlerts()">التنبيهات</button><button onclick="showTickets()">🎫 التذاكر</button><button onclick="showGrid()">⚡ تقرير الدولة</button><button onclick="showSoiling()">🧽 صحة الألواح</button><button onclick="showAudit()">⚙️ تدقيق الإعدادات</button><button class="ghost" onclick="showCtlLog()">📜 سجل الأوامر</button></div>
+    <div class="topnav"><button onclick="showMap()">🗺️ الخريطة</button><button onclick="showFleet()">ترتيب الأداء</button><button class="or" onclick="showAlerts()">التنبيهات</button><button onclick="showTickets()">🎫 التذاكر</button><button onclick="showGrid()">⚡ تقرير الدولة</button><button onclick="showSoiling()">🧽 صحة الألواح</button><button onclick="showAudit()">⚙️ تدقيق الإعدادات</button><button class="ghost" onclick="showCtlLog()">📜 سجل الأوامر</button><button class="or" onclick="showScan()">🛰️ فحص كل الأنظمة</button></div>
     <div class="card">
       <div class="row">
         <input id="q" placeholder="ابحث باسم النظام أو المنطقة…" oninput="renderList()" style="flex:1;min-width:180px">
@@ -135,6 +135,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
   <section id="soilingView" class="hide"><div id="soilingBody"></div></section>
   <section id="auditView" class="hide"><div id="auditBody"></div></section>
   <section id="ctlView" class="hide"><div id="ctlBody"></div></section>
+  <section id="scanView" class="hide"><div id="scanBody"></div></section>
   <section id="gridView" class="hide">
     <div class="card"><h2>⚡ تقرير كهرباء الدولة</h2><div class="muted" style="font-size:13px">أوقات دخول وخروج الدولة، أدنى وأعلى فولت، والتردد لكل نظام ومنطقة.</div>
       <div class="row chips" style="margin-top:8px"><button class="ghost" onclick="grRange(1)">اليوم</button><button class="ghost" onclick="grRange(-1)">أمس</button><button class="ghost" onclick="grRange(7)">7 أيام</button><button class="ghost" onclick="grRange(14)">14 يوم</button></div>
@@ -172,6 +173,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
       <button data-t="file" onclick="tab('file')">📁 ملف النظام</button>
       <button data-t="devices" onclick="tab('devices')">الأجهزة</button>
       <button data-t="report" onclick="tab('report')">تقرير شهري</button>
+      <button data-t="reports" onclick="tab('reports')" style="grid-column:1/-1;font-weight:800">📑 تشخيص · دراسة تقليل المولد · تقارير Deye</button>
     </div>
 
     <div id="t-peaks">
@@ -206,6 +208,21 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
     <div id="t-devices" class="hide"><div id="devBody"></div></div>
     <div id="t-eval" class="hide"><div class="card row"><select id="evDays" style="width:auto" onchange="loadEval()"><option value="14">آخر 14 يوم</option><option value="30" selected>آخر 30 يوم</option><option value="60">آخر 60 يوم</option></select><span class="muted">يحلل الألواح والـ Strings والإنفرتر والبطارية</span></div><div id="evalBody"></div></div>
     <div id="t-doctor" class="hide"><div id="docBody"></div></div>
+    <div id="t-reports" class="hide">
+      <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🔎 التشخيص التلقائي</h3><div class="row"><select id="fdDays" style="width:90px"><option value="3">3 أيام</option><option value="7" selected>7 أيام</option><option value="14">14 يوم</option></select><button onclick="runFindings(this)">افحص</button></div></div>
+        <div class="muted" style="font-size:12px">انقطاعات الأحمال، قراءات المولد/الدولة، جودة الدولة، الـ BMS والبطاريات، الداتالوجر، وإنذارات Deye. علّم ما تريد إدخاله في التقارير.</div><div id="fdBody" style="margin-top:6px"></div></div>
+      <div class="card"><h3>📈 دراسة تقليل المولد وتطوير النظام</h3><div class="muted" style="font-size:12px">تعيد تشغيل آخر أيام النظام الحقيقية مع الإشعاع الشمسي، وتجرّب: إعدادات المولد، بطاريات إضافية، ألواح إضافية، وتخفيض الحمل الليلي.</div>
+        <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><label class="muted">أيام <input type="number" id="stDays" value="14" min="7" max="30" style="width:60px"></label><label class="muted">مازوت $/L <input type="number" id="stDiesel" value="1.05" step="0.01" style="width:70px"></label><label class="muted">L/kWh <input type="number" id="stLpk" value="0.30" step="0.01" style="width:60px"></label><label class="muted">بطارية $/kWh <input type="number" id="stBat" value="220" style="width:70px"></label><label class="muted">ألواح $/kWp <input type="number" id="stPv" value="450" style="width:70px"></label><button onclick="runStudy(this)">ادرس</button></div>
+        <div id="stBody" style="margin-top:6px"></div></div>
+      <div class="card"><h3>📄 التقارير (English / عربي)</h3>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><select id="rpType" onchange="rpTypeChanged()" style="flex:1;min-width:200px"><option value="support">تقرير مختصر لـ Deye Support</option><option value="service">طلب صيانة لـ Deye Service Center (RMA)</option><option value="factory">تقرير للمصنع: خلل / ملاحظة غير طبيعية</option><option value="study">تقرير دراسة تقليل المولد</option></select></div>
+        <div id="rpSns" class="hide" style="margin-top:6px"></div>
+        <textarea id="rpNotes" rows="3" placeholder="وصف المشكلة / العطل (اختياري — يُكتب كما هو في التقرير)" style="width:100%;margin-top:6px"></textarea>
+        <div id="rpSvc" class="hide"><textarea id="rpDone" rows="2" placeholder="الفحوصات التي أُجريت" style="width:100%;margin-top:6px"></textarea><input id="rpAction" placeholder="الإجراء المطلوب (إصلاح / استبدال ضمن الكفالة)" style="width:100%;margin-top:6px"></div>
+        <textarea id="rpReq" rows="2" placeholder="طلبات إضافية — كل طلب بسطر (اختياري)" style="width:100%;margin-top:6px"></textarea>
+        <div class="row" style="margin-top:6px"><button onclick="openSysReport('en')">English PDF</button><button class="or" onclick="openSysReport('ar')">تقرير عربي PDF</button></div>
+        <div class="muted" style="font-size:12px;margin-top:4px">يدخل في التقرير: تفاصيل النظام والأرقام التسلسلية والبرامج تلقائياً + بنود التشخيص المعلّمة أعلاه. يفتح بصفحة جديدة: اضغط PDF / Print.</div></div>
+    </div>
     <div id="t-health" class="hide"><div id="healthBody"></div></div>
     <div id="t-settings" class="hide"><div id="setBody"></div></div>
     <div id="t-file" class="hide"><div id="fileBody"></div></div>
@@ -277,12 +294,12 @@ function renderList() {
       <div class="muted ${on ? "" : "stale"}" style="font-size:11px;margin-top:4px">${on ? (part ? "متصل جزئياً (جهاز مفصول) · " : "") : "غير متصل · "}${upd ? "آخر تحديث " + upd : ""}</div></div>`;
   }).join("") || '<div class="loading">لا توجد أنظمة</div>';
 }
-function showList() { ["fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView"].forEach((x) => $(x).classList.add("hide")); $("detail").classList.add("hide"); $("listView").classList.remove("hide"); $("backBtn").classList.add("hide"); history.replaceState(null, "", location.pathname + location.search); }
+function showList() { ["fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView", "scanView"].forEach((x) => $(x).classList.add("hide")); $("detail").classList.add("hide"); $("listView").classList.remove("hide"); $("backBtn").classList.add("hide"); history.replaceState(null, "", location.pathname + location.search); }
 
 // ---------------- detail ----------------
 function openStation(id) {
   cur = stations.find((s) => String(stId(s)) === String(id)) || { id };
-  ["listView", "fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView"].forEach((x) => $(x).classList.add("hide")); $("detail").classList.remove("hide"); $("backBtn").classList.remove("hide");
+  ["listView", "fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView", "scanView"].forEach((x) => $(x).classList.add("hide")); $("detail").classList.remove("hide"); $("backBtn").classList.remove("hide");
   { const d = new Date(); d.setDate(0); $("repMonth").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
   $("stName").textContent = stName(cur);
   $("stMeta").innerHTML = [esc(cur.locationAddress), cur.installedCapacity ? `<span class="ltr">${f(cur.installedCapacity, 2)} kWp</span>` : "", `ID ${esc(id)}`, isOnline(cur) ? "" : `<span class="stale">غير متصل منذ <span class="ltr">${fmtDT(cur.lastUpdateTime)}</span></span>`].filter(Boolean).join(" · ");
@@ -294,8 +311,8 @@ function openStation(id) {
 }
 function tab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["peaks", "live", "day", "devices", "eval", "report", "health", "settings", "file", "doctor"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
-  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor })[t]();
+  ["peaks", "live", "day", "devices", "eval", "report", "health", "settings", "file", "doctor", "reports"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
+  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports })[t]();
 }
 document.querySelectorAll("#ranges button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
@@ -466,7 +483,7 @@ async function loadEval() {
 }
 function openReport() { window.open(`/api/report?id=${stId(cur)}&month=${$("repMonth").value}&price=${$("repPrice").value}&k=${encodeURIComponent(localStorage.getItem("deyeCode") || "")}`, "_blank"); }
 // ---- fleet ranking ----
-function showView(v) { ["listView", "detail", "fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView"].forEach((x) => $(x).classList.toggle("hide", x !== v)); $("backBtn").classList.toggle("hide", v === "listView"); window.scrollTo(0, 0); }
+function showView(v) { ["listView", "detail", "fleetView", "alertsView", "mapView", "ticketsView", "soilingView", "auditView", "ctlView", "gridView", "scanView"].forEach((x) => $(x).classList.toggle("hide", x !== v)); $("backBtn").classList.toggle("hide", v === "listView"); window.scrollTo(0, 0); }
 async function showFleet() {
   showView("fleetView"); const body = $("fleetBody"); body.innerHTML = '<div class="card loading">جاري تحليل كل الأنظمة المتصلة لآخر 7 أيام… (قد يأخذ حتى دقيقة)</div>';
   try {
@@ -1083,6 +1100,91 @@ function demoApi(path) {
   await loadStations();
   const m = location.hash.match(/s=(\d+)/); if (m && stations.length) openStation(m[1]);
 })();
+// ---------- diagnosis · study · Deye reports ----------
+const SEVC = { high: "#d23a2a", med: "#F1471E", low: "#6b7c8c", info: "#0066A7" };
+let fdLast = null, stLast = null;
+async function loadReports() {
+  $("fdBody").innerHTML = '<div class="muted">اضغط "افحص" لتشخيص النظام…</div>'; $("stBody").innerHTML = "";
+  rpTypeChanged();
+  try { const r = await api(`findings?id=${stId(cur)}&last=1`); if (r.report) { fdLast = r.report; renderFindings(r.report, true); } } catch (e) {}
+  try { const r = await api(`study?id=${stId(cur)}&last=1`); if (r.report) { stLast = r.report; renderStudy(r.report, true); } } catch (e) {}
+}
+async function runFindings(btn) {
+  btn.disabled = true; $("fdBody").innerHTML = '<div class="loading">جاري قراءة بيانات كل انفرتر كل 5 دقائق وتحليلها… (حتى دقيقة)</div>';
+  try { const r = await api(`findings?id=${stId(cur)}&days=${$("fdDays").value}`); fdLast = r.report; renderFindings(r.report, false); showErr(""); }
+  catch (e) { $("fdBody").innerHTML = ""; showErr(e.message); } finally { btn.disabled = false; }
+}
+function renderFindings(R, cached) {
+  const F = R.findings || [];
+  $("fdBody").innerHTML = `<div class="muted" style="font-size:11px">${cached ? "آخر فحص: " : ""}${new Date(R.at).toLocaleString("en-GB")} · ${R.days} أيام · ${R.info.inverters.length} انفرتر</div>` +
+    (F.length ? F.map((x, i) => `<label class="fd" style="display:block;border-inline-start:4px solid ${SEVC[x.sev]}"><input type="checkbox" class="fdSel" value="${esc(x.code)}" checked> <b>${esc(x.ar.title)}</b><div style="font-size:13px">${esc(x.ar.detail)}</div>${x.ev && x.ev.length ? `<details><summary class="muted" style="font-size:12px">الدليل (${x.ev.length})</summary><div class="ltr" style="font-size:11px;text-align:left">${x.ev.map(esc).join("<br>")}</div></details>` : ""}</label>`).join("") : '<div class="fd good">🟢 لا توجد ملاحظات غير طبيعية في الفترة</div>');
+  rpTypeChanged();
+}
+async function runStudy(btn) {
+  btn.disabled = true; $("stBody").innerHTML = '<div class="loading">جاري تحميل أيام النظام والإشعاع الشمسي ومعايرة النموذج… (1–3 دقائق)</div>';
+  const q = `study?id=${stId(cur)}&days=${$("stDays").value}&diesel=${$("stDiesel").value}&lpk=${$("stLpk").value}&bat=${$("stBat").value}&pv=${$("stPv").value}`;
+  try { const r = await api(q); stLast = r.report; renderStudy(r.report, false); showErr(""); }
+  catch (e) { $("stBody").innerHTML = ""; showErr(e.message); } finally { btn.disabled = false; }
+}
+function renderStudy(S, cached) {
+  const a = S.actualMonth, g = S.backup === "gen" ? "المولد" : "الدولة/المولد";
+  const rows = S.scenarios.map((s, i) => `<tr${i === 0 ? ' style="background:#f6f9fc"' : ""}><td style="text-align:right;white-space:normal">${esc(s.nameAr)}</td><td>${f(s.genKwhMonth, 0)}</td><td>${i ? "−" + s.reductionPct + "%" : "—"}</td><td>${f(s.genHoursMonth, 1)}</td><td>${s.avgMinSoc ?? "—"}%</td><td>${i ? f(s.saveUsdMonth, 0) : "—"}</td><td>${s.capexUsd ? f(s.capexUsd, 0) : "0"}</td><td>${s.paybackMonths ?? "—"}</td></tr>`).join("");
+  const rec = [];
+  if (S.recommend.free) rec.push(`🟢 بدون كلفة: <b>${esc(S.recommend.free.nameAr)}</b> → −${S.recommend.free.reductionPct}% (~${f(S.recommend.free.saveUsdMonth, 0)}$/شهر)`);
+  if (S.recommend.best) rec.push(`💡 أفضل استثمار: <b>${esc(S.recommend.best.nameAr)}</b> → −${S.recommend.best.reductionPct}% · ~${f(S.recommend.best.capexUsd, 0)}$ · استرداد ~${S.recommend.best.paybackMonths} شهر`);
+  if (S.perDay.kwpForBalance) rec.push(`☀️ لتعادل الإنتاج مع الاستهلاك كمعدّل: حوالي <b>${S.perDay.kwpForBalance} kWp</b> (الحالي ${f(S.info.kwp, 1)} kWp)`);
+  $("stBody").innerHTML = `<div class="muted" style="font-size:11px">${cached ? "آخر دراسة: " : ""}${new Date(S.at).toLocaleString("en-GB")} · ${S.days} يوم · بطارية ~${f(S.info.batteryKwh, 1)} kWh (المستعمل فعلياً ${Math.round(S.model.usableCapacity * 100)}%) · تشغيل ${g} عند ~${S.model.startSoc}%</div>
+  <div class="kv" style="margin:6px 0"><span>الاستهلاك/شهر <b class="ltr">${f(a.loadKwh, 0)} kWh</b></span><span>${g}/شهر <b class="ltr">${f(S.backup === "gen" ? a.genKwh : a.genKwh + a.gridKwh, 0)} kWh</b></span><span>ساعات المولد <b class="ltr">${f(a.genHours, 1)}</b></span><span>مازوت <b class="ltr">~${f(a.fuelL, 0)} L · ${f(a.fuelUsd, 0)}$</b></span><span>الحمل الليلي <b class="ltr">${S.perDay.night} kWh</b></span></div>
+  <div style="overflow-x:auto"><table class="ltr" style="font-size:12px"><tr><th>السيناريو</th><th>kWh/شهر</th><th>تخفيض</th><th>ساعات</th><th>أدنى شحن</th><th>توفير $</th><th>كلفة $</th><th>استرداد</th></tr>${rows}</table></div>
+  ${rec.map((r) => `<div class="fd info">${r}</div>`).join("")}
+  <div class="row" style="margin-top:6px"><button onclick="openSysReport('en','study')">Study PDF (EN)</button><button class="or" onclick="openSysReport('ar','study')">الدراسة PDF (عربي)</button></div>`;
+}
+function rpTypeChanged() {
+  const t = $("rpType").value;
+  $("rpSvc").classList.toggle("hide", t !== "service");
+  const box = $("rpSns");
+  if (t === "service" && fdLast) {
+    const u = fdLast.info.inverters.map((v) => [v.sn, `انفرتر ${v.ratedW ? v.ratedW / 1000 + "kW" : ""}`]).concat(fdLast.info.batteries.map((b) => [b.sn, "بطارية"]));
+    box.innerHTML = `<div class="muted" style="font-size:12px">الأجهزة المرسلة للصيانة:</div>` + u.map(([sn, l]) => `<label style="display:inline-block;margin:2px 8px 2px 0"><input type="checkbox" class="rpSn" value="${esc(sn)}"> <span class="ltr">${esc(sn)}</span> <span class="muted">${l}</span></label>`).join("");
+    box.classList.remove("hide");
+  } else box.classList.add("hide");
+}
+function openSysReport(lang, forceType) {
+  const type = forceType || $("rpType").value;
+  const sel = [...document.querySelectorAll(".fdSel:checked")].map((x) => x.value).join(",");
+  const sns = [...document.querySelectorAll(".rpSn:checked")].map((x) => x.value).join(",");
+  const p = new URLSearchParams({ type, lang, id: stId(cur), k: localStorage.getItem("deyeCode") || "" });
+  if (type !== "study") { if (sel) p.set("sel", sel); if (sns) p.set("sns", sns); if ($("rpDone").value) p.set("done", $("rpDone").value); if ($("rpAction").value) p.set("action", $("rpAction").value); if ($("rpReq").value) p.set("req", $("rpReq").value); }
+  else { p.set("diesel", $("stDiesel").value); p.set("lpk", $("stLpk").value); p.set("bat", $("stBat").value); p.set("pv", $("stPv").value); p.set("days", $("stDays").value); }
+  if ($("rpNotes").value) p.set("notes", $("rpNotes").value);
+  window.open("/api/sysreport?" + p.toString(), "_blank");
+}
+// ---------- fleet scan ----------
+let scanRes = [], scanStop = false;
+function showScan() {
+  showView("scanView");
+  $("scanBody").innerHTML = `<div class="card"><h2>🛰️ فحص كل الأنظمة</h2><div class="muted" style="font-size:13px">يشخّص كل نظام متصل (انقطاعات، قراءة المولد مع الدولة، جودة الدولة، الـ BMS، البطارية المنخفضة، الداتالوجر، إنذارات Deye) ويجمع الأنظمة حسب نوع المشكلة. من كل مجموعة تقدر تطلع تقرير للمصنع بكل الأرقام التسلسلية.</div>
+  <div class="row" style="margin-top:8px"><select id="scDays" style="width:100px"><option value="3" selected>3 أيام</option><option value="7">7 أيام</option></select><button id="scBtn" onclick="runScan()">ابدأ الفحص</button><button class="ghost" onclick="scanStop=true">إيقاف</button></div><div id="scProg" class="muted" style="margin-top:6px"></div></div><div id="scRes"></div>`;
+  if (scanRes.length) renderScan();
+}
+async function runScan() {
+  if (!stations.length) await loadStations();
+  const list = stations.filter(isOnline); scanRes = []; scanStop = false; let done = 0, k = 0; $("scBtn").disabled = true;
+  const one = async () => { while (k < list.length && !scanStop) { const s = list[k++]; try { const r = await api(`findings?id=${stId(s)}&days=${$("scDays").value}`); scanRes.push(r.report); } catch (e) { scanRes.push({ info: { id: stId(s), name: stName(s), inverters: [] }, findings: [{ code: "SCAN_ERROR", sev: "low", ar: { title: "تعذّر الفحص", detail: e.message }, en: { title: "Scan failed", detail: e.message } }] }); } done++; $("scProg").textContent = `${done} / ${list.length} نظام`; renderScan(); } };
+  await Promise.all([one(), one(), one()]); $("scBtn").disabled = false; $("scProg").textContent += " · انتهى";
+}
+function renderScan() {
+  const by = {};
+  for (const R of scanRes) for (const x of R.findings || []) { (by[x.code] = by[x.code] || { sev: x.sev, title: x.ar.title.replace(/ \(SN.*\)$/, ""), items: [] }).items.push({ R, x }); }
+  const ord = { high: 0, med: 1, low: 2, info: 3 };
+  $("scRes").innerHTML = Object.entries(by).sort((a, b) => ord[a[1].sev] - ord[b[1].sev] || b[1].items.length - a[1].items.length).map(([code, g]) => {
+    const ids = [...new Set(g.items.map((i) => i.R.info.id))];
+    return `<div class="card" style="border-inline-start:5px solid ${SEVC[g.sev]}"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(g.title)} <span class="badge">${ids.length}</span></h3>
+    ${code === "SCAN_ERROR" ? "" : `<div class="row"><button class="ghost" style="padding:4px 8px" onclick="factoryReport('${code}','${ids.join(",")}','en')">Factory EN</button><button class="ghost" style="padding:4px 8px" onclick="factoryReport('${code}','${ids.join(",")}','ar')">مصنع AR</button></div>`}</div>
+    ${g.items.map(({ R, x }) => `<div style="padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="openStation('${esc(R.info.id)}');tab('reports')"><b>${esc(R.info.name)}</b>${x.sn ? ` <span class="muted ltr">${esc(x.sn)}</span>` : ""}<div class="muted" style="font-size:12px">${esc(x.ar.detail)}</div></div>`).join("")}</div>`;
+  }).join("") || '<div class="card muted">لا توجد نتائج بعد</div>';
+}
+function factoryReport(code, ids, lang) { const p = new URLSearchParams({ type: "factory", lang, ids, code, k: localStorage.getItem("deyeCode") || "" }); window.open("/api/sysreport?" + p.toString(), "_blank"); }
 </script>
 </body>
 </html>
