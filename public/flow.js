@@ -37,7 +37,7 @@
   const row = (k, v) => `<tr><td>${k}</td><td class="ltr">${v}</td></tr>`;
   const ph = (arr, u, d = 1) => (arr && arr.length ? arr.map((x, i) => `${arr.length > 1 ? "L" + (i + 1) + " " : ""}${fx(x, d)}${u}`).join(" · ") : "—");
   function detail(k, f) {
-    const D = f.devices || [], many = D.length > 1, nm = (d) => (many ? `<div class="icf-dh">${d.parallel || "Inverter"} · SN ${d.sn}</div>` : "");
+    const D = f.devices || [], many = D.length > 1, old = (d) => d.ts && Date.now() / 1000 - d.ts > 40 * 60, nm = (d) => (many ? `<div class="icf-dh">${d.parallel || "Inverter"} · SN ${d.sn}${old(d) ? ` <span style="color:#c0392b">⚠️ آخر قراءة ${new Date(d.ts * 1000).toLocaleTimeString("en-GB", { hour12: false, timeZone: "Asia/Beirut", hour: "2-digit", minute: "2-digit" })}</span>` : ""}</div>` : (old(d) ? `<div class="icf-warn">⚠️ قراءة قديمة</div>` : ""));
     const T = (title, body) => `<div class="icf-dt"><b>${title}</b><button onclick="this.closest('.icf-det').innerHTML=''">✕</button></div>${body}`;
     const tb = (rows) => `<table class="icf-tb">${rows.join("")}</table>`;
     if (k === "pv") return T("☀️ الألواح الشمسية", `<div class="icf-big"><bdi>${fx(f.pv)} kW</bdi></div>` + D.map((d) => nm(d) + tb([
