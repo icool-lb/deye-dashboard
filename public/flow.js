@@ -33,6 +33,13 @@
     return `<path d="${d}" fill="none" stroke="${act ? INK : OFFC}" stroke-width="2" stroke-dasharray="2 3" ${act ? `class="icf-run${dir < 0 ? " rev" : ""}"` : ""}/>` +
       (act && end ? `<g transform="translate(${end[0]},${end[1]}) rotate(${end[2]})"><circle cx="-9" cy="0" r="2.6" fill="${GREEN}"/><path d="M-5 -5 L3 0 L-5 5" fill="none" stroke="${INK}" stroke-width="2"/></g>` : "");
   }
+  // load current per phase (A) = phase power / phase voltage; single-phase from total load
+  const ampsOf = (d) => {
+    const V = d.loadV && d.loadV.length ? d.loadV : d.acV || [];
+    if (d.loadW && d.loadW.length) return d.loadW.map((w, i) => (V[i] > 100 ? Math.max(0, w) / V[i] : null));
+    const v = V[0] > 100 ? V[0] : 230; return d.load !== null && d.load !== undefined ? [Math.max(0, d.load) / v] : [];
+  };
+  const ratedA = (d) => { const p = d.loadW && d.loadW.length === 3 ? 3 : 1; return d.rated ? d.rated / (230 * p) : null; };
   const nice = (v) => { if (!v) return 8; const s = [1, 2, 3, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 160, 200, 250, 300]; return s.find((x) => x >= v) || Math.ceil(v / 50) * 50; };
   const row = (k, v) => `<tr><td>${k}</td><td class="ltr">${v}</td></tr>`;
   const ph = (arr, u, d = 1) => (arr && arr.length ? arr.map((x, i) => `${arr.length > 1 ? "L" + (i + 1) + " " : ""}${fx(x, d)}${u}`).join(" · ") : "—");
@@ -58,9 +65,10 @@
       ...(d.bmsChgV ? [row("جهد الشحن من BMS", `${fx(d.bmsChgV, 1)} V`)] : []), row("الحرارة", `${fx(d.battTemp, 1)} °C`), row("السعة المضبوطة", `${fx(d.capAh, 0)} Ah`),
       ...(d.soh ? [row("SOH", `${fx(d.soh, 0)}%`)] : []), row("شحن / تفريغ اليوم", `${fx(d.chgToday, 1)} / ${fx(d.disToday, 1)} kWh`)])).join("") +
       (D.some((d) => d.ccl === 0 && (d.soc || 0) < 100) ? `<div class="icf-warn">الـ BMS أوقف الشحن (حد الشحن = 0 A) قبل الامتلاء — راجع توازن الخلايا.</div>` : ""));
-    if (k === "load") return T("🏠 الاستهلاك", `<div class="icf-big"><bdi>${fx(f.load)} kW</bdi></div>` + D.map((d) => nm(d) + tb([
+    if (k === "load") return T("🏠 الاستهلاك", `<div class="icf-big"><bdi>${fx(f.load)} kW</bdi>${f.loadA ? ` · <bdi>${fx(f.loadA, 1)} A</bdi>` : ""}</div>` + (many && f.loadA3 ? (() => { const S = [0, 1, 2].map((i) => D.reduce((t, d) => { const A = ampsOf(d); return t + (A.length === 3 ? A[i] || 0 : 0); }, 0)), rA = D.reduce((t, d) => t + (ratedA(d) || 0), 0); return `<div class="icf-dh">مجموع المنزل (كل الإنفرترات)</div><div class="icf-amps">${S.map((a, i) => { const q = rA ? Math.min(100, (a / rA) * 100) : 0; return `<div><span>L${i + 1}</span><bdi><b>${fx(a, 1)}</b> A</bdi><i><u style="width:${q}%;background:${q > 90 ? "#c0392b" : q > 75 ? "#e08a00" : GREEN}"></u></i></div>`; }).join("")}<small>من أصل ${fx(rA, 0)} A لكل فاز${Math.max(...S) > 2.5 * Math.max(1, Math.min(...S)) && Math.max(...S) > 8 ? " — ⚠️ الفازات غير متوازنة" : ""}</small></div>`; })() : "") + D.map((d) => { const A = ampsOf(d), rA = ratedA(d), mx = Math.max(0, ...A.filter((x) => x !== null)), pct = rA ? Math.round((mx / rA) * 100) : null;
+      return nm(d) + `<div class="icf-amps">${A.map((a, i) => { const q = rA && a !== null ? Math.min(100, (a / rA) * 100) : 0; return `<div><span>${A.length > 1 ? "L" + (i + 1) : "التيار"}</span><bdi><b>${fx(a, 1)}</b> A</bdi><i><u style="width:${q}%;background:${q > 90 ? "#c0392b" : q > 75 ? "#e08a00" : GREEN}"></u></i></div>`; }).join("")}${rA ? `<small>من أصل ${fx(rA, 0)} A لكل فاز (قدرة الإنفرتر)${pct > 90 ? " — ⚠️ قريب من الحد الأقصى" : ""}</small>` : ""}</div>` + tb([
       ...(d.loadW && d.loadW.length ? [row("القدرة لكل فاز", ph(d.loadW, " W", 0))] : []), row("الجهد", ph(d.loadV, " V")), ...(d.loadHz ? [row("التردد", `${fx(d.loadHz, 2)} Hz`)] : []),
-      row("خرج الإنفرتر", ph(d.outW, " W", 0)), row("استهلاك اليوم", `${fx(d.loadToday, 1)} kWh`)])).join("") +
+      row("خرج الإنفرتر", ph(d.outW, " W", 0)), ...(d.acA && d.acA.length ? [row("تيار خرج الإنفرتر", ph(d.acA, " A"))] : []), row("استهلاك اليوم", `${fx(d.loadToday, 1)} kWh`)]); }).join("") +
       (D.some((d) => d.loadW && d.loadW.length === 3 && Math.max(...d.loadW) > 3 * Math.max(1, Math.min(...d.loadW)) && Math.max(...d.loadW) > 1500) ? `<div class="icf-warn">الأحمال غير موزعة بالتساوي على الفازات.</div>` : ""));
     if (k === "inv") return T("🟢 الإنفرتر", D.map((d) => nm(d) + tb([
       row("SN", d.sn), row("القدرة الاسمية", `${fx((d.rated || 0) / 1000, 1)} kW`), ...(d.parallel ? [row("التوازي", d.parallel)] : []),
@@ -70,6 +78,7 @@
   }
   window.icoolFlow = function (el, f) {
     if (!f || !f.ok) { el.innerHTML = `<div class="muted">${(f && f.reason) || "لا توجد بيانات"}</div>`; return; }
+    { const ph3 = [0, 0, 0]; let single = 0; for (const d of f.devices || []) { const A = ampsOf(d); if (A.length === 3) A.forEach((a, i) => (ph3[i] += a || 0)); else single += A[0] || 0; } f.loadA = single + Math.max(...ph3); f.loadA3 = ph3.some((x) => x > 0); }
     const R = f.ratedKw || 8, pvMax = nice(R * 1.3), mx = nice(R);
     const pv = f.pv || 0, grid = f.grid || 0, bat = f.bat || 0, load = f.load || 0, gen = f.gen || 0;
     const t = f.ts ? new Date(f.ts * 1000) : new Date();
@@ -96,6 +105,7 @@
       .icf-big{font-size:20px;font-weight:800;margin:4px 0 6px;direction:rtl}.icf-big bdi{direction:ltr;unicode-bidi:isolate}
       .icf-dh{font-size:12px;font-weight:700;color:#0066A7;margin-top:8px}
       .icf-tb{width:100%;border-collapse:collapse;font-size:13px}.icf-tb td{padding:4px 2px;border-bottom:1px solid #eef1f4}.icf-tb td:last-child{text-align:left;direction:ltr;unicode-bidi:isolate}
+      .icf-amps{display:grid;gap:6px;margin:6px 0 8px}.icf-amps div{display:grid;grid-template-columns:44px 74px 1fr;align-items:center;gap:6px;font-size:13px}.icf-amps b{font-size:17px}.icf-amps i{height:9px;background:#eef1f4;border-radius:5px;overflow:hidden;display:block}.icf-amps u{display:block;height:100%;border-radius:5px}.icf-amps small{color:#8795a1;font-size:11.5px}
       .icf-warn{background:#fff4e5;color:#8a5300;border-radius:8px;padding:6px 8px;font-size:12.5px;margin-top:8px}
     </style>
     <div class="icf"><div class="icf-face">
@@ -117,6 +127,7 @@
         ${gauge("grid", grid, mx, { val: fx(Math.abs(grid)), on: f.gridOn })}
         ${gauge("bat", bat, mx, { val: fx(bat), top: (f.soc ?? "—") + "%", on: true })}
         ${gauge("load", load, mx, { val: fx(load), on: true })}
+        ${f.loadA ? `<g data-k="load" style="cursor:pointer"><text x="312" y="294" text-anchor="middle" style="font:700 11px Arial" fill="#0066A7">${fx(f.loadA, 1)} A${f.loadA3 ? " max" : ""}</text></g>` : ""}
         <g class="icf-g" data-k="gen" style="cursor:pointer;color:${f.genOn ? INK : "#555"}"><rect x="150" y="232" width="100" height="62" fill="transparent"/>
           <text x="166" y="221" text-anchor="end" class="icf-t" fill="#222">Signal</text><text x="166" y="232" text-anchor="end" class="icf-t" fill="#222">${f.genOn ? "on" : "off"}</text>
           <text x="232" y="220" text-anchor="middle" style="font:700 14px Arial" fill="${f.genOn ? GREEN : "#999"}">${fx(gen)}</text><text x="232" y="230" text-anchor="middle" class="icf-u">KW</text>
