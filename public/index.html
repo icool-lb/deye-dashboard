@@ -173,6 +173,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
       <button data-t="file" onclick="tab('file')">📁 ملف النظام</button>
       <button data-t="devices" onclick="tab('devices')">الأجهزة</button>
       <button data-t="report" onclick="tab('report')">تقرير شهري</button>
+      <button data-t="wx" onclick="tab('wx')" style="grid-column:1/-1;font-weight:800">🌦️ الطقس · الصواعق · توقع الإنتاج والاستهلاك</button>
       <button data-t="reports" onclick="tab('reports')" style="grid-column:1/-1;font-weight:800">📑 تشخيص · دراسة تقليل المولد · تقارير Deye</button>
     </div>
 
@@ -208,6 +209,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
     <div id="t-devices" class="hide"><div id="devBody"></div></div>
     <div id="t-eval" class="hide"><div class="card row"><select id="evDays" style="width:auto" onchange="loadEval()"><option value="14">آخر 14 يوم</option><option value="30" selected>آخر 30 يوم</option><option value="60">آخر 60 يوم</option></select><span class="muted">يحلل الألواح والـ Strings والإنفرتر والبطارية</span></div><div id="evalBody"></div></div>
     <div id="t-doctor" class="hide"><div id="docBody"></div></div>
+    <div id="t-wx" class="hide"><div id="wxBody"></div></div>
     <div id="t-reports" class="hide">
       <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🔎 التشخيص التلقائي</h3><div class="row"><select id="fdDays" style="width:90px"><option value="3">3 أيام</option><option value="7" selected>7 أيام</option><option value="14">14 يوم</option></select><button onclick="runFindings(this)">افحص</button></div></div>
         <div class="muted" style="font-size:12px">انقطاعات الأحمال، قراءات المولد/الدولة، جودة الدولة، الـ BMS والبطاريات، الداتالوجر، وإنذارات Deye. علّم ما تريد إدخاله في التقارير.</div><div id="fdBody" style="margin-top:6px"></div></div>
@@ -311,8 +313,8 @@ function openStation(id) {
 }
 function tab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["peaks", "live", "day", "devices", "eval", "report", "health", "settings", "file", "doctor", "reports"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
-  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports })[t]();
+  ["peaks", "live", "day", "devices", "eval", "report", "health", "settings", "file", "doctor", "reports", "wx"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
+  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports, wx: loadWx })[t]();
 }
 document.querySelectorAll("#ranges button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
@@ -858,7 +860,8 @@ async function loadFile() {
         <label><input type="checkbox" id="alGen" ${al.gen === false ? "" : "checked"}> المولد اشتغل/توقف</label>
         <label><input type="checkbox" id="alRt" ${al.runtime === false ? "" : "checked"}> البطارية لن تكفي للصباح</label>
         <label><input type="checkbox" id="alOff" ${al.offline === false ? "" : "checked"}> النظام غير متصل</label>
-        <label><input type="checkbox" id="alFull" ${al.full ? "checked" : ""}> البطارية 100%</label></div>
+        <label><input type="checkbox" id="alFull" ${al.full ? "checked" : ""}> البطارية 100%</label>
+        <label><input type="checkbox" id="alWx" ${d.wxAlerts === false ? "" : "checked"}> توقعات الطقس (غيوم، عواصف، رياح)</label></div>
       <div class="row" style="margin-top:8px"><button class="or" onclick="custAlerts()">📲 أرسل للزبون رابط تفعيل التنبيهات</button></div><div id="alOut" class="muted" style="font-size:12px;margin-top:6px"></div></div>
       <div class="card"><h3>🛡️ الكفالات والأرقام التسلسلية</h3><div class="tw"><table class="tou" id="wTable"><thead><tr><th>القطعة</th><th>الموديل / Serial</th><th>الكفالة حتى</th><th></th></tr></thead><tbody>
         ${(w.length ? w : [{}]).map(wRow).join("")}</tbody></table></div><button class="ghost" onclick="$('wTable').tBodies[0].insertAdjacentHTML('beforeend', wRow({}))">+ سطر</button></div>
@@ -876,7 +879,7 @@ function fileData() {
   const warranty = [...document.querySelectorAll("#wTable tbody tr")].map((tr) => { const o = {}; tr.querySelectorAll("[data-f]").forEach((i) => o[i.dataset.f] = i.value.trim()); return o; }).filter((o) => o.item || o.serial);
   return { ...(sfile?.data || {}), customerName: $("sfName").value.trim(), region: $("sfRegion").value.trim(), phone: $("sfPhone").value.trim(), installDate: $("sfDate").value, price: Number($("sfPrice").value) || 0.3, monthlyReport: $("sfMonthly").checked, warranty, notes: $("sfNotes").value,
     batteryKwh: Number($("sfBkwh").value) || null, cutoffSoc: Number($("sfCut").value) || 20,
-    alerts: { battLevels: $("sfLv").value.split(/[,،\s]+/).map(Number).filter((x) => x > 0 && x < 100), grid: $("alGrid").checked, gen: $("alGen").checked, runtime: $("alRt").checked, offline: $("alOff").checked, full: $("alFull").checked } };
+    alerts: { battLevels: $("sfLv").value.split(/[,،\s]+/).map(Number).filter((x) => x > 0 && x < 100), grid: $("alGrid").checked, gen: $("alGen").checked, runtime: $("alRt").checked, offline: $("alOff").checked, full: $("alFull").checked }, wxAlerts: $("alWx") ? $("alWx").checked : true };
 }
 async function saveFile() { try { await apiPost("sfile", { station_id: stId(cur), data: fileData() }); sfile.data = fileData(); showErr(""); alert("تم الحفظ ✅"); } catch (e) { showErr(e.message); } }
 async function custLink() {
@@ -1103,6 +1106,49 @@ function demoApi(path) {
 // ---------- diagnosis · study · Deye reports ----------
 const SEVC = { high: "#d23a2a", med: "#F1471E", low: "#6b7c8c", info: "#0066A7" };
 let fdLast = null, stLast = null;
+
+// ---- weather / lightning / PV-load forecast ----
+const WXI = (c) => c >= 95 ? "⛈️" : c >= 85 ? "❄️" : c >= 80 ? "🌦️" : c >= 71 ? "❄️" : c >= 51 ? "🌧️" : c >= 45 ? "🌫️" : c >= 3 ? "☁️" : c >= 1 ? "🌤️" : "☀️";
+const WXSEV = { high: "bad", med: "warn", low: "" };
+async function loadWx() {
+  const b = $("wxBody"); b.innerHTML = '<div class="card muted">جاري جلب الطقس والتوقعات…</div>';
+  try {
+    const r = await api(`wx?id=${stId(cur)}`); showErr("");
+    const W = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+    const dn = (d) => `${W[new Date(d + "T12:00:00Z").getUTCDay()]} ${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    const T = r.days.find((d) => !d.past)?.date;
+    const al = r.alerts.length ? r.alerts.map((a) => `<div class="fd ${WXSEV[a.sev] || ""}">${esc(a.ar)}</div>`).join("") : '<div class="muted">لا توجد تنبيهات طقس للأسبوعين القادمين 👍</div>';
+    const L = r.lightning || {};
+    let lt;
+    if (L.provider && !L.error) {
+      const rg = L.rings, nr = L.nearest;
+      lt = `<div class="tiles"><div class="tile hl"><div class="l">ضمن 300 م</div><div class="v">${rg.m300}</div></div><div class="tile"><div class="l">ضمن 1 كم</div><div class="v">${rg.km1}</div></div><div class="tile"><div class="l">ضمن 3 كم</div><div class="v">${rg.km3}</div></div><div class="tile"><div class="l">ضمن 10 كم</div><div class="v">${rg.km10}</div></div></div>
+        <div class="muted" style="font-size:12px;margin-top:4px">آخر ${L.days} يوماً · المصدر ${L.provider === "xweather" ? "Vaisala Xweather (GLD360)" : "OpenWeather Lightning"}${nr ? ` · أقرب ضربة ${nr.km < 1 ? Math.round(nr.km * 1000) + " م" : nr.km.toFixed(1) + " كم"} بتاريخ ${new Date(nr.t).toLocaleString("en-GB",{hour12:false,timeZone:"Asia/Beirut"})}` : ""}${L.medianErrKm ? ` · دقة تحديد الموقع ≈ ±${L.medianErrKm} كم` : ""}</div>
+        ${L.close.length ? `<div class="tw" style="margin-top:6px"><table><thead><tr><th>الوقت</th><th>المسافة</th><th>النوع</th><th>التيار</th><th>±دقة</th></tr></thead><tbody>${L.close.map((s) => `<tr${s.km <= 0.3 ? ' style="background:#fde8e3"' : ""}><td class="ltr">${new Date(s.t).toLocaleString("en-GB",{hour12:false,timeZone:"Asia/Beirut"})}</td><td class="ltr">${s.km < 1 ? Math.round(s.km * 1000) + " m" : s.km.toFixed(2) + " km"}</td><td>${s.type === "cg" ? "أرضية" : s.type === "ic" ? "سحابية" : "—"}</td><td class="ltr">${s.kA !== null && s.kA !== undefined ? Math.round(s.kA) + " kA" : "—"}</td><td class="ltr">${s.err ?? "—"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        <div class="muted" style="font-size:11px;margin-top:4px">ملاحظة: دقة شبكات رصد البرق عادة بين مئات الأمتار وعدة كيلومترات، لذلك ضربة "ضمن 300 م" تعني احتمالاً عالياً أنها قريبة جداً وليست تأكيداً أنها أصابت الموقع.</div>`;
+    } else {
+      lt = `${L.error ? `<div class="fd warn">${esc(L.error)}</div>` : ""}<div class="muted" style="font-size:12px">رصد الضربات الفعلية (ضمن 300 م / 1 / 3 / 10 كم) يحتاج مفتاح خدمة رصد برق (Xweather أو OpenWeather). حالياً نعرض أيام العواصف الرعدية في محيط الموقع حسب نموذج الطقس:</div>
+        ${r.thunder30.length ? `<div class="tw" style="margin-top:6px"><table><thead><tr><th>اليوم</th><th>ساعات رعدية</th><th>الوقت</th><th>مطر</th></tr></thead><tbody>${r.thunder30.map((d) => `<tr><td>${dn(d.date)}</td><td>${d.hours}${d.hail ? " + بَرَد" : ""}</td><td class="ltr">${d.at.slice(0, 4).join(" ")}</td><td>${d.rain} مم</td></tr>`).join("")}</tbody></table></div>` : '<div class="muted">لا عواصف رعدية في محيط الموقع خلال آخر 30 يوماً.</div>'}`;
+    }
+    const m = r.model;
+    b.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">⚠️ تنبيهات حسب التوقعات</h3><button class="ghost" style="padding:5px 10px" onclick="loadWx()">↻</button></div>${al}
+        <div class="muted" style="font-size:11px;margin-top:6px">الموقع ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}${r.approxLocation ? " (تقريبي — حدّد موقع النظام على الخريطة)" : ""} · البطارية ${r.batteryKwh ? r.batteryKwh + " kWh" : "غير محددة في ملف النظام"} · تصل للزبون المشترك يومياً الساعة 5 مساءً إن وُجد تنبيه.</div></div>
+      <div class="card"><h3>⚡ الصواعق والبرق — آخر 30 يوماً</h3>${lt}</div>
+      <div class="card"><h3>📊 الإنتاج والاستهلاك: 14 يوم فعلي + 14 يوم متوقع</h3><canvas id="wxChart" height="230"></canvas>
+        <div class="muted" style="font-size:11px">الإنتاج المتوقع = ${m.kPv ?? "—"} kWh لكل kWh/m² إشعاع (من أداء النظام الفعلي). الاستهلاك المتوقع من آخر ${m.samples} يوماً حسب يوم الأسبوع${m.coolPerDeg ? ` + ${m.coolPerDeg} kWh/درجة حر` : ""}${m.heatPerDeg ? ` + ${m.heatPerDeg} kWh/درجة برد` : ""}. أرقام تقريبية.</div></div>
+      <div class="card"><h3>🗓️ جدول الطقس</h3><div class="tw"><table><thead><tr><th>اليوم</th><th></th><th>°C</th><th>مطر</th><th>رياح</th><th>إشعاع</th><th>إنتاج</th><th>استهلاك</th><th>فرق / احتياط</th><th>أدنى SOC</th></tr></thead><tbody>
+        ${r.days.map((d) => `<tr${d.date === T ? ' style="border-top:3px solid var(--or,#F1471E)"' : ""}${d.past ? ' class="muted"' : ""}><td>${dn(d.date)}</td><td title="${d.code}">${WXI(d.code)}${d.thunderH ? "⚡" : ""}</td><td class="ltr">${Math.round(d.tmin)}–${Math.round(d.tmax)}</td><td>${d.rain || ""}</td><td>${d.gust >= 50 ? `<b>${d.gust}</b>` : d.gust}</td><td>${d.poa}</td>
+          <td>${d.past ? (d.pv ?? "—") : `~${d.pvExp ?? "—"}`}</td><td>${d.past ? (d.load ?? "—") : `~${d.loadExp ?? "—"}`}</td>
+          <td>${d.past ? (d.imp ? `استجرار ${d.imp}` : "") : d.backupKwh > 0 ? `<b style="color:#c0392b">🔌 ${d.backupKwh}</b>` : d.balance !== undefined ? `<span style="color:#1e8449">+${d.balance}</span>` : ""}</td><td>${d.past ? (d.socMin ?? "") : ""}</td></tr>`).join("")}</tbody></table></div>
+        <div class="muted" style="font-size:11px">الأيام الرمادية فعلية من الانفرتر، والخط البرتقالي بداية التوقعات. 🔌 = طاقة متوقعة من المولد/الدولة بعد البطارية.</div></div>`;
+    const lbl = r.days.map((d) => dn(d.date)), past = r.days.map((d) => d.past);
+    chart("wxChart", { type: "bar", data: { labels: lbl, datasets: [
+      { label: "إنتاج kWh", data: r.days.map((d) => d.past ? d.pv : d.pvExp), backgroundColor: past.map((p) => p ? "#F1471E" : "rgba(241,71,30,.4)") },
+      { label: "استهلاك kWh", data: r.days.map((d) => d.past ? d.load : d.loadExp), backgroundColor: past.map((p) => p ? "#0066A7" : "rgba(0,102,167,.4)") },
+      { label: "إشعاع kWh/m²", type: "line", data: r.days.map((d) => d.poa), borderColor: "#e5a000", yAxisID: "y2", pointRadius: 2, tension: .3 } ] },
+      options: { responsive: true, interaction: { mode: "index", intersect: false }, scales: { y: { beginAtZero: true }, y2: { position: "right", beginAtZero: true, grid: { display: false } } } } });
+  } catch (e) { b.innerHTML = ""; showErr(e.message); }
+}
 async function loadReports() {
   $("fdBody").innerHTML = '<div class="muted">اضغط "افحص" لتشخيص النظام…</div>'; $("stBody").innerHTML = "";
   rpTypeChanged();
