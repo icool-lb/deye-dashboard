@@ -1132,7 +1132,7 @@ async function loadWx() {
     }
     const m = r.model;
     b.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">⚠️ تنبيهات حسب التوقعات</h3><button class="ghost" style="padding:5px 10px" onclick="loadWx()">↻</button></div>${al}
-        <div class="muted" style="font-size:11px;margin-top:6px">الموقع ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}${r.approxLocation ? " (تقريبي — حدّد موقع النظام على الخريطة)" : ""} · البطارية ${r.batteryKwh ? r.batteryKwh + " kWh" : "غير محددة في ملف النظام"} · تصل للزبون المشترك يومياً الساعة 5 مساءً إن وُجد تنبيه.</div></div>
+        <div class="muted" style="font-size:11px;margin-top:6px">الموقع ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}${r.approxLocation ? " (تقريبي — حدّد موقع النظام على الخريطة)" : ""} · البطارية ${r.batteryKwh ? r.batteryKwh + " kWh" + (r.battSrc === "inverter" ? " (من إعدادات الانفرتر)" : "") : "غير محددة في ملف النظام"} · تصل للزبون المشترك يومياً الساعة 5 مساءً إن وُجد تنبيه.</div></div>
       <div class="card"><h3>⚡ الصواعق والبرق — آخر 30 يوماً</h3>${lt}</div>
       <div class="card"><h3>📊 الإنتاج والاستهلاك: 14 يوم فعلي + 14 يوم متوقع</h3><canvas id="wxChart" height="230"></canvas>
         <div class="muted" style="font-size:11px">الإنتاج المتوقع = ${m.kPv ?? "—"} kWh لكل kWh/m² إشعاع (من أداء النظام الفعلي). الاستهلاك المتوقع من آخر ${m.samples} يوماً حسب يوم الأسبوع${m.coolPerDeg ? ` + ${m.coolPerDeg} kWh/درجة حر` : ""}${m.heatPerDeg ? ` + ${m.heatPerDeg} kWh/درجة برد` : ""}. أرقام تقريبية.</div></div>
