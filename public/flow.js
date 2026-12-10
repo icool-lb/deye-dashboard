@@ -22,7 +22,7 @@
       <path d="${arc(x, y, r, -135, 135)}" fill="none" stroke="${on ? INK : OFFC}" stroke-width="9" stroke-linecap="butt"/>
       ${frac > 0.003 && on ? `<path d="${arc(x, y, r, -135, -135 + 270 * frac)}" fill="none" stroke="${GREEN}" stroke-width="9"/>` : ""}
       ${opt.top ? `<text x="${x}" y="${y - 12}" text-anchor="middle" class="icf-soc">${opt.top}</text>` : ""}
-      <g transform="translate(${x},${y + (opt.top ? 8 : 2)})">${IC[k]}</g>
+      <g transform="translate(${x},${y + (opt.top ? 8 : 2)})">${IC[opt.icon || k]}</g>
       <text x="${x - 36}" y="${y + 40}" text-anchor="middle" class="icf-sc">0</text><text x="${x + 37}" y="${y + 40}" text-anchor="middle" class="icf-sc">${max}</text>
       <text x="${x}" y="${y + 40}" text-anchor="middle" class="icf-val" fill="${on ? GREEN : OFFC}">${opt.val}</text>
       <text x="${x}" y="${y + 51}" text-anchor="middle" class="icf-u">KW</text></g>`;
@@ -51,7 +51,7 @@
       ...(d.pvStrings || []).filter((s) => (s.v || 0) > 30 || (s.w || 0) > 0).map((s) => row(`MPPT / PV${s.n}`, `${fx(s.v, 1)} V · ${fx(s.a, 1)} A · <b>${fx(s.w, 0)} W</b>`)),
       ...(d.pvStrings || []).filter((s) => !((s.v || 0) > 30 || (s.w || 0) > 0)).map((s) => row(`PV${s.n}`, `<span style="color:#8795a1">غير موصول / ${fx(s.v, 1)} V</span>`)),
       row("إنتاج اليوم", `${fx(d.pvToday, 1)} kWh`), row("الإنتاج الكلي", `${fx(d.pvTotal, 0)} kWh`)])).join(""));
-    if (k === "grid") return T("⚡ الدولة (Grid)", `<div class="icf-big" style="color:${f.gridOn ? GREEN : "#c0392b"}">${f.gridOn ? (f.grid < -0.05 ? "تصدير " : "") + "<bdi>" + fx(Math.abs(f.grid || 0)) + " kW</bdi>" : "مقطوعة — Off grid"}</div>` + D.map((d) => nm(d) + tb([
+    if (k === "grid") return T(f.gridIsGen ? "🛠️ المولد (على مدخل Grid)" : "⚡ الدولة (Grid)", `<div class="icf-big" style="color:${f.gridOn ? GREEN : "#c0392b"}">${f.gridOn ? (f.grid < -0.05 ? "تصدير " : "") + "<bdi>" + fx(Math.abs(f.grid || 0)) + " kW</bdi>" : f.gridIsGen ? "المولد متوقف" : "مقطوعة — Off grid"}</div>` + D.map((d) => nm(d) + tb([
       row("الجهد", ph(d.gridV, " V")), row("التيار", ph(d.gridA, " A")), ...(d.gridW && d.gridW.length ? [row("القدرة لكل فاز", ph(d.gridW, " W", 0))] : []),
       row("التردد", `${fx(d.gridHz, 2)} Hz`), row("الريليه", d.relay || "—"), ...(d.ctW !== null && d.ctW !== undefined ? [row("CT خارجي", `${fx(d.ctW, 0)} W`)] : []),
       row("استجرار اليوم", `${fx(d.buyToday, 1)} kWh`), row("تصدير اليوم", `${fx(d.sellToday, 1)} kWh`)])).join(""));
@@ -116,7 +116,7 @@
         <g transform="translate(362,17)" fill="#666"><circle r="8"/><circle r="3.5" fill="#e9ece8"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="-2" y="-11" width="4" height="5" transform="rotate(${a})"/>`).join("")}</g>
         ${flow("M126 72 H158 V160 H174", pv > 0.02 ? 1 : 0, pv > 0.02 ? [174, 160, 0] : null)}
         ${flow(grid < -0.02 ? "M226 160 H242 V72 H274" : "M274 72 H242 V160 H226", f.gridOn && Math.abs(grid) > 0.02 ? 1 : 0, f.gridOn && Math.abs(grid) > 0.02 ? (grid < -0.02 ? [274, 72, 0] : [226, 160, 180]) : null)}
-        ${f.gridOn ? "" : `<text x="242" y="64" text-anchor="middle" class="icf-t" fill="#c0392b">Off grid</text><path d="M236 106 l12 12 M248 106 l-12 12" stroke="#c0392b" stroke-width="2.2"/>`}
+        ${f.gridOn ? "" : `<text x="242" y="64" text-anchor="middle" class="icf-t" fill="#c0392b">${f.gridIsGen ? "GEN off" : "Off grid"}</text><path d="M236 106 l12 12 M248 106 l-12 12" stroke="#c0392b" stroke-width="2.2"/>`}
         ${flow(bat < -0.02 ? "M174 176 H158 V262 H126" : "M126 262 H158 V176 H174", Math.abs(bat) > 0.02 ? 1 : 0, Math.abs(bat) > 0.02 ? (bat < -0.02 ? [126, 262, 180] : [174, 176, 0]) : null)}
         ${flow("M226 176 H242 V262 H274", load > 0.01 ? 1 : 0, load > 0.01 ? [274, 262, 0] : null)}
         ${flow("M200 236 V194", f.genOn && gen > 0.02 ? 1 : 0, f.genOn && gen > 0.02 ? [200, 194, -90] : null)}
@@ -124,7 +124,7 @@
           <text x="200" y="175" text-anchor="middle" style="font:700 18px Arial" fill="${running ? GREEN : "#999"}">${running ? "ON" : "OFF"}</text>
           ${(f.devices || []).length > 1 ? `<text x="200" y="134" text-anchor="middle" class="icf-t" fill="#333">×${f.devices.length} parallel</text>` : ""}</g>
         ${gauge("pv", pv, pvMax, { val: fx(pv), on: true })}
-        ${gauge("grid", grid, mx, { val: fx(Math.abs(grid)), on: f.gridOn })}
+        ${gauge("grid", grid, mx, { val: fx(Math.abs(grid)), on: f.gridOn, icon: f.gridIsGen ? "gen" : null })}
         ${gauge("bat", bat, mx, { val: fx(bat), top: (f.soc ?? "—") + "%", on: true })}
         ${gauge("load", load, mx, { val: fx(load), on: true })}
         ${f.loadA ? `<g data-k="load" style="cursor:pointer"><text x="312" y="294" text-anchor="middle" style="font:700 11px Arial" fill="#0066A7">${fx(f.loadA, 1)} A${f.loadA3 ? " max" : ""}</text></g>` : ""}
@@ -145,7 +145,7 @@
     const box = (bg, col, html) => `<div style="background:${bg};border-radius:14px;padding:12px 14px;color:${col}">${html}</div>`;
     const foot = `<div style="font-size:11.5px;color:#5b6977;margin-top:6px">طاقة متاحة ${fx(r.usableKwh, 1)} kWh من ${fx(r.capKwh, 1)} kWh (حتى ${r.cutoff}%)${r.capSuspicious && opts.owner ? " · ⚠️ السعة مأخوذة من إعداد الإنفرتر (200Ah) وقد تكون خطأ — أدخل السعة الحقيقية في ملف النظام" : ""}</div>`;
     if (r.mode === "solar") { el.innerHTML = box("#fff6e5", "#9a5b00", `<b>☀️ الألواح تغطي الاستهلاك الآن</b><div style="font-size:13px">البطارية تُشحن (${r.soc}%).</div>`) + foot; return; }
-    const pre = r.mode === "external" ? `<div style="font-size:12px;margin-bottom:4px">النظام الآن على ${r.gridOn ? "الدولة" : "المولد"} — هذا الحساب إذا انقطعت:</div>` : "";
+    const pre = r.mode === "external" ? `<div style="font-size:12px;margin-bottom:4px">النظام الآن على ${r.gridOn && !r.gridIsGen ? "الدولة" : "المولد"} — هذا الحساب إذا انقطعت:</div>` : "";
     if (r.lasts) {
       el.innerHTML = box("#eaf7ef", "#14623b", `${pre}<b style="font-size:16px">✅ البطارية تكفي حتى الصباح</b><div style="font-size:13px;margin-top:4px">حتى تغطي الألواح الاستهلاك حوالي ${r.sunAt} (بعد ${fx(r.hoursToSun, 1)} ساعة) · يلزم ${fx(r.needKwh, 1)} kWh على الاستهلاك المعتاد ${fx(r.avgLoadKw)} kW.</div>`) + foot;
       return;

@@ -854,6 +854,7 @@ async function loadFile() {
       <div class="card"><h3>🔔 تنبيهات الزبون والبطارية</h3><div class="fl">
         <div><label>سعة البطارية الفعلية kWh</label><input id="sfBkwh" type="number" step="0.1" value="${esc(d.batteryKwh || "")}" placeholder="مثلاً 16"></div>
         <div><label>نسبة الفصل (Shutdown) %</label><input id="sfCut" type="number" value="${esc(d.cutoffSoc || 20)}"></div>
+        <div><label><input type="checkbox" id="sfGridGen" ${d.gridIsGen ? "checked" : ""}> المولد موصول على مدخل الدولة (لا يوجد دولة)</label></div>
         <div><label>تنبيه عند البطارية % (مفصولة بفاصلة)</label><input id="sfLv" class="ltr" value="${esc((al.battLevels || [50, 30, 20]).join(","))}"></div>
       </div><div style="font-size:13px;margin-top:6px;display:flex;flex-wrap:wrap;gap:10px">
         <label><input type="checkbox" id="alGrid" ${al.grid === false ? "" : "checked"}> الدولة جاءت/انقطعت</label>
@@ -878,7 +879,7 @@ const wRow = (x) => `<tr><td><input data-f="item" value="${esc(x.item || "")}" p
 function fileData() {
   const warranty = [...document.querySelectorAll("#wTable tbody tr")].map((tr) => { const o = {}; tr.querySelectorAll("[data-f]").forEach((i) => o[i.dataset.f] = i.value.trim()); return o; }).filter((o) => o.item || o.serial);
   return { ...(sfile?.data || {}), customerName: $("sfName").value.trim(), region: $("sfRegion").value.trim(), phone: $("sfPhone").value.trim(), installDate: $("sfDate").value, price: Number($("sfPrice").value) || 0.3, monthlyReport: $("sfMonthly").checked, warranty, notes: $("sfNotes").value,
-    batteryKwh: Number($("sfBkwh").value) || null, cutoffSoc: Number($("sfCut").value) || 20,
+    batteryKwh: Number($("sfBkwh").value) || null, cutoffSoc: Number($("sfCut").value) || 20, gridIsGen: $("sfGridGen").checked,
     alerts: { battLevels: $("sfLv").value.split(/[,،\s]+/).map(Number).filter((x) => x > 0 && x < 100), grid: $("alGrid").checked, gen: $("alGen").checked, runtime: $("alRt").checked, offline: $("alOff").checked, full: $("alFull").checked }, wxAlerts: $("alWx") ? $("alWx").checked : true };
 }
 async function saveFile() { try { await apiPost("sfile", { station_id: stId(cur), data: fileData() }); sfile.data = fileData(); showErr(""); alert("تم الحفظ ✅"); } catch (e) { showErr(e.message); } }
