@@ -8,7 +8,7 @@ const routes = {
  settings: () => import("../lib/h-settings.js"), audit: () => import("../lib/h-audit.js"), health: () => import("../lib/h-health.js"),
   soiling: () => import("../lib/h-soiling.js"), control: () => import("../lib/h-control.js"), tickets: () => import("../lib/h-tickets.js"),
   sfile: () => import("../lib/h-sfile.js"), file: () => import("../lib/h-file.js"), portal: () => import("../lib/h-portal.js"),
-  smartsoc: () => import("../lib/h-smartsoc.js"), share: () => import("../lib/h-share.js"), manifest: () => import("../lib/h-manifest.js"),
+  smartsoc: () => import("../lib/h-smartsoc.js"), share: () => import("../lib/h-share.js"), manifest: () => import("../lib/h-manifest.js"), "cron-edl": () => import("../lib/h-cron-edl.js"),
   "cron-settings": () => import("../lib/h-cron-settings.js"), "cron-health": () => import("../lib/h-cron-health.js"),
   "cron-smartsoc": () => import("../lib/h-cron-smartsoc.js"), "cron-monthly": () => import("../lib/h-cron-monthly.js"),  live: () => import("../lib/h-live.js"), "tg-webhook": () => import("../lib/h-tg-webhook.js"), "cron-live": () => import("../lib/h-cron-live.js"),  gridreport: () => import("../lib/h-gridreport.js"), "cron-grid": () => import("../lib/h-cron-grid.js"),  doctor: () => import("../lib/h-doctor.js"), findings: () => import("../lib/h-findings.js"), study: () => import("../lib/h-study.js"), sysreport: () => import("../lib/h-sysreport.js"), wx: () => import("../lib/h-wx.js"), "cron-wx": () => import("../lib/h-cron-wx.js"),  storm: () => import("../lib/h-storm.js"), "cron-storm": () => import("../lib/h-cron-storm.js"),  ewelink: () => import("../lib/h-ewelink.js"), "ewelink-cb": () => import("../lib/h-ewelink-cb.js"),
 };
