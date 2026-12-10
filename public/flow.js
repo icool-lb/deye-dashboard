@@ -143,13 +143,16 @@
     if (!r) { el.innerHTML = ""; return; }
     if (!r.ok) { el.innerHTML = `<div class="muted" style="font-size:13px">${r.reason || ""}</div>`; return; }
     const box = (bg, col, html) => `<div style="background:${bg};border-radius:14px;padding:12px 14px;color:${col}">${html}</div>`;
-    const foot = `<div style="font-size:11.5px;color:#5b6977;margin-top:6px">طاقة متاحة ${fx(r.usableKwh, 1)} kWh من ${fx(r.capKwh, 1)} kWh (حتى ${r.cutoff}%)${r.capSuspicious && opts.owner ? " · ⚠️ السعة مأخوذة من إعداد الإنفرتر (200Ah) وقد تكون خطأ — أدخل السعة الحقيقية في ملف النظام" : ""}</div>`;
+    const foot = `<div style="font-size:11.5px;color:#5b6977;margin-top:6px">طاقة متاحة ${fx(r.usableKwh, 1)} kWh من ${fx(r.capKwh, 1)} kWh (حتى ${r.cutoff}% — Shutdown${r.cutoffSrc === "inverter" ? " من إعدادات البطارية" : ""})${r.genStart ? ` · 🛠️ المولد يشتغل عند ${r.genStart}%${r.genAt ? " (حوالي " + r.genAt + ")" : ""}` : ""}${r.capSuspicious && opts.owner ? " · ⚠️ السعة مأخوذة من إعداد الإنفرتر (200Ah) وقد تكون خطأ — أدخل السعة الحقيقية في ملف النظام" : ""}</div>`;
     if (r.mode === "solar") { el.innerHTML = box("#fff6e5", "#9a5b00", `<b>☀️ الألواح تغطي الاستهلاك الآن</b><div style="font-size:13px">البطارية تُشحن (${r.soc}%).</div>`) + foot; return; }
     const pre = r.mode === "external" ? `<div style="font-size:12px;margin-bottom:4px">النظام الآن على ${r.gridOn && !r.gridIsGen ? "الدولة" : "المولد"} — هذا الحساب إذا انقطعت:</div>` : "";
     if (r.lasts) {
       el.innerHTML = box("#eaf7ef", "#14623b", `${pre}<b style="font-size:16px">✅ البطارية تكفي حتى الصباح</b><div style="font-size:13px;margin-top:4px">حتى تغطي الألواح الاستهلاك حوالي ${r.sunAt} (بعد ${fx(r.hoursToSun, 1)} ساعة) · يلزم ${fx(r.needKwh, 1)} kWh على الاستهلاك المعتاد ${fx(r.avgLoadKw)} kW.</div>`) + foot;
       return;
     }
+    if (r.genStart && r.genAt) { el.innerHTML = box("#fff4e5", "#8a4b00", `${pre}<b style="font-size:16px">🛠️ المولد سيشتغل حوالي ${r.genAt}</b>
+      <div style="font-size:13px;margin-top:4px">البطارية تصل إلى ${r.genStart}% (نقطة تشغيل المولد) قبل أن تغطي الألواح الاستهلاك حوالي ${r.sunAt}. الفصل عند ${r.cutoff}%.</div>
+      <div style="font-size:14px;margin-top:8px">لتأخير تشغيل المولد للصباح: خفّف الاستهلاك إلى <b>${fx(r.targetGenKw ?? r.targetLoadKw)} kW</b> كمعدل (الآن ${fx(r.currentLoadKw)} kW).</div>`) + foot; return; }
     const pct = Math.min(100, Math.round((r.targetLoadKw / Math.max(r.avgLoadKw, r.currentLoadKw, 0.01)) * 100));
     el.innerHTML = box("#fdecea", "#8e2a1e", `${pre}<b style="font-size:16px">⚠️ البطارية تكفي حتى حوالي ${r.cutAt} فقط</b>
       <div style="font-size:13px;margin-top:4px">ستفصل عند ${r.cutoff}% بعد ${fx(r.hoursLeft, 1)} ساعة، والألواح تبدأ تغطي الاستهلاك حوالي ${r.sunAt}.</div>
