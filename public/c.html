@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="flow.js"></script>
+<link rel="stylesheet" href="vendor/leaflet.css"><script src="vendor/leaflet.js"></script>
 <style>
 :root{--blue:#0066A7;--orange:#F1471E;--ink:#14222f;--muted:#5b6977;--line:#d6dee7;--panel:#f6f9fc}
 *{box-sizing:border-box}body{margin:0;font-family:Cairo,system-ui,sans-serif;background:#eef3f8;color:var(--ink)}
@@ -33,6 +34,17 @@ h2{margin:0 0 4px;font-size:18px;color:var(--blue)}h3{margin:0 0 8px;font-size:1
 .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.kv:last-child{border:0}
 .btn{display:inline-block;background:var(--orange);color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:10px}
 .err{background:#fdecea;color:#c0392b;border-radius:12px;padding:16px;text-align:center;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+textarea,input.in{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px;margin:4px 0;background:#fff}
+.btn2{display:inline-block;border:1px solid var(--blue);color:var(--blue);background:#fff;text-decoration:none;font-weight:700;padding:9px 14px;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}.btn:disabled{opacity:.6}
+.alert{border-radius:12px;padding:10px 12px;margin:6px 0;font-size:14px;font-weight:600}.alert.high{background:#fdecea;color:#b3261e}.alert.med{background:#fff4e5;color:#8a4b00}.alert.low{background:#eaf3fb;color:#0b4f80}
+.storm{background:linear-gradient(135deg,#3b2a6b,#1d3557);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px}.storm b{font-size:16px}
+.wd{display:grid;grid-template-columns:88px 34px 1fr auto;align-items:center;gap:6px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}.wd:last-child{border:0}.wd .ic{font-size:22px;text-align:center}
+.tk{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}.tk:last-child{border:0}
+.pill{border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}.p-open{background:#eaf3fb;color:#0b4f80}.p-in_progress{background:#fff4e5;color:#8a4b00}.p-done{background:#e7f6ee;color:#1a7a48}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;background:var(--panel)}summary{font-weight:700;cursor:pointer;color:var(--ink)}details p,details li{font-size:14px;line-height:1.7}details ol,details ul{padding-inline-start:20px;margin:6px 0}
+.locwarn{border:2px solid var(--orange)}#lmap{height:280px;border-radius:12px;margin-top:8px}
 footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
 </style>
 </head>
@@ -54,14 +66,25 @@ async function init() {
     info = await api("info");
     const st = info.station, now = new Date(); const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const month = `${lm.getFullYear()}-${String(lm.getMonth() + 1).padStart(2, "0")}`;
+    const lc = info.loc && info.loc.confirmed;
     $("m").innerHTML = `<div class="card"><h2>${esc(st.name)}</h2><div class="muted">${f(st.kwp, 2)} kWp</div></div>
+      ${lc ? "" : locCard(true)}
+      <div id="stormB"></div>
       <div class="card"><h3>الآن</h3><div id="now"><div class="muted">…</div></div><div class="muted" id="upd" style="margin-top:6px;text-align:center"></div></div>
       <div class="card"><h3>🔋 هل تكفي البطارية حتى الصباح؟</h3><div id="rt"></div></div>
-      ${info.tgLink ? `<div class="card" style="text-align:center"><a class="btn" style="background:#229ED9" href="${info.tgLink}" target="_blank">🔔 فعّل التنبيهات على تلغرام</a><div class="muted" style="margin-top:6px">انقطاع الدولة، المولد، البطارية، وهل تكفي للصباح</div></div>` : ""}
+      <div class="card" id="mnt"><h3>🛠️ صيانة ودعم فني</h3>
+        <div class="muted">يصل طلبك فوراً إلى المهندس وفريق الصيانة مع حالة نظامك وموقعه.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="openReq()">🛠️ طلب صيانة</button><a class="btn2" href="https://wa.me/9613715512?text=${encodeURIComponent("مرحباً iCOOL، بخصوص نظام " + st.name)}" target="_blank">💬 واتساب</a><a class="btn2" href="tel:+9613715512">📞 اتصال</a></div>
+        <div id="reqF"></div><div id="reqL" style="margin-top:8px"></div></div>
+      ${info.tgLink ? `<div class="card" style="text-align:center"><a class="btn" style="background:#229ED9" href="${info.tgLink}" target="_blank">🔔 فعّل التنبيهات على تلغرام</a><div class="muted" style="margin-top:6px">انقطاع الدولة، المولد، البطارية، العواصف، وحالة طلبات الصيانة</div></div>` : ""}
+      <div class="card" id="wx"><h3>⛈️ الطقس والعواصف</h3><div class="muted">…</div></div>
+      ${lc ? locCard(false) : ""}
       <div class="card"><h3>اليوم</h3><canvas id="dc" height="200"></canvas></div>
-      ${(info.forecast || []).length ? `<div class="card"><h3>توقع الإنتاج</h3>${info.forecast.map((x) => `<div class="kv"><span>${x.date}</span><b>${f(x.kwh, 0)} kWh ${x.rain > 1 ? "🌧️" : x.poa < 3 ? "☁️" : "☀️"}</b></div>`).join("")}</div>` : ""}
       <div class="card"><h3>الإنتاج الشهري</h3><canvas id="mc" height="200"></canvas><div id="msum" style="margin-top:8px"></div></div>
-      <div class="card" style="text-align:center"><a class="btn" href="/api/report?id=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&month=${month}&price=${info.price}" target="_blank">📄 تقرير شهر ${AR[lm.getMonth()]}</a></div>`;
+      <div class="card" style="text-align:center"><a class="btn" href="/api/report?id=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&month=${month}&price=${info.price}" target="_blank">📄 تقرير شهر ${AR[lm.getMonth()]}</a></div>
+      ${safetyCard()}`;
+    loadWx(); loadReqs();
+    if (location.hash === "#mnt") { openReq(); setTimeout(() => $("mnt").scrollIntoView({ behavior: "smooth" }), 300); }
     loadNow(); loadDay(); loadMonths(); setInterval(loadNow, 60000);
   } catch (e) { $("m").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
@@ -88,6 +111,158 @@ async function loadMonths() {
     const tot = ms.reduce((s, x) => s + x.pv, 0);
     $("msum").innerHTML = `<div class="kv"><span>إنتاج آخر ${ms.length} شهر</span><b>${f(tot, 0)} kWh</b></div><div class="kv"><span>التوفير التقريبي</span><b>$${f(tot * (info.price || 0.3), 0)}</b></div>`;
   } catch (e) {}
+}
+
+// ---------- location ----------
+function locCard(prompt) {
+  const L = info.loc || {};
+  const head = prompt
+    ? `<h3>📍 أكّد موقع نظامك</h3><div style="font-size:14px">لتصلك إنذارات العواصف الرعدية والرياح والطقس <b>لموقعك بالضبط</b>، أكّد مكان تركيب الطاقة الشمسية. أسهل طريقة: افتح هذه الصفحة وأنت بجانب الألواح أو الانفرتر واضغط الزر.</div>`
+    : `<h3>📍 موقع النظام</h3><div class="muted">✅ الموقع مؤكَّد${L.at ? " بتاريخ " + new Date(L.at).toLocaleDateString("en-GB") : ""} — تُحسب العواصف والطقس عليه.</div>`;
+  return `<div class="card ${prompt ? "locwarn" : ""}" id="locC">${head}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" onclick="locGps()">📍 أنا بجانب النظام — استعمل موقعي</button><button class="btn2" onclick="locMap()">🗺️ حدّد على الخريطة</button></div>
+    <div id="locMsg" class="muted" style="margin-top:6px"></div><div id="lmapW"></div></div>`;
+}
+let lmap = null, lmk = null, lpos = null;
+function locGps() {
+  if (!navigator.geolocation) return ($("locMsg").textContent = "المتصفح لا يدعم تحديد الموقع، استعمل الخريطة.");
+  $("locMsg").textContent = "جاري تحديد موقعك… اسمح للمتصفح باستعمال الموقع.";
+  navigator.geolocation.getCurrentPosition((p) => {
+    lpos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, mode: "gps" };
+    showMap(lpos.lat, lpos.lng, 18);
+    $("locMsg").innerHTML = `دقة التحديد ±${Math.round(lpos.acc)} م. ${lpos.acc > 100 ? "<b>الدقة ضعيفة</b> — اسحب الدبوس إلى مكان الألواح بالضبط ثم احفظ." : "تأكد أن الدبوس على السطح أو مكان الألواح، ثم احفظ."}`;
+  }, (e) => { $("locMsg").textContent = "تعذر تحديد الموقع (" + (e.code === 1 ? "لم يُسمح بالوصول للموقع" : "لا إشارة GPS") + "). استعمل «حدّد على الخريطة»."; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function locMap() { const L = info.loc || {}; lpos = { lat: L.lat || 33.3, lng: L.lng || 35.4, acc: null, mode: "map" }; showMap(lpos.lat, lpos.lng, L.approx ? 9 : 17); $("locMsg").textContent = "اسحب الدبوس أو اضغط على مكان الألواح على الخريطة، ثم احفظ."; }
+function showMap(lat, lng, z) {
+  if (!window.L) return ($("locMsg").textContent = "تعذر تحميل الخريطة.");
+  if (!lmap) {
+    $("lmapW").innerHTML = `<div id="lmap"></div><div style="margin-top:8px;text-align:center"><button class="btn" id="locSave" onclick="locSave()">💾 حفظ موقع النظام</button></div>`;
+    lmap = L.map("lmap");
+    const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri" });
+    const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+    sat.addTo(lmap); L.control.layers({ "قمر صناعي": sat, "خريطة": osm }).addTo(lmap);
+    lmk = L.marker([lat, lng], { draggable: true }).addTo(lmap);
+    lmk.on("dragend", () => { const p = lmk.getLatLng(); lpos.lat = p.lat; lpos.lng = p.lng; });
+    lmap.on("click", (e) => { lmk.setLatLng(e.latlng); lpos.lat = e.latlng.lat; lpos.lng = e.latlng.lng; });
+  }
+  lmk.setLatLng([lat, lng]); lmap.setView([lat, lng], z); setTimeout(() => lmap.invalidateSize(), 200);
+}
+async function locSave() {
+  if (!lpos) return; $("locSave").disabled = true;
+  try {
+    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=loc`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(lpos) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error);
+    info.loc = { ...(info.loc || {}), lat: lpos.lat, lng: lpos.lng, approx: false, confirmed: true, at: new Date().toISOString() };
+    $("locC").outerHTML = `<div class="card" id="locC"><h3>📍 موقع النظام</h3><div style="color:#1a7a48;font-weight:700">✅ شكراً، تم حفظ موقع نظامك. ستصلك إنذارات العواصف والطقس لهذا الموقع.</div></div>`;
+    lmap = null; loadWx();
+  } catch (e) { $("locMsg").textContent = "⚠️ " + e.message; $("locSave").disabled = false; }
+}
+
+// ---------- weather & storms ----------
+const WD = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const wIcon = (c) => c >= 95 ? "⛈️" : c >= 85 ? "🌨️" : c >= 80 ? "🌦️" : c >= 71 ? "❄️" : c >= 51 ? "🌧️" : c >= 45 ? "🌫️" : c === 3 ? "☁️" : c >= 1 ? "🌤️" : "☀️";
+async function loadWx() {
+  try {
+    const w = await api("wx"), s = w.storm;
+    let banner = "";
+    if (s && (s.level || s.wind)) {
+      const when = s.startsIn === 0 ? "الآن أو خلال الساعة القادمة" : `خلال حوالي ${s.startsIn} ساعة (${s.startsAt})`;
+      banner = `<div class="storm"><b>${s.level === "possible" ? "🌩️ أجواء غير مستقرة واحتمال عواصف رعدية" : s.level ? "⛈️ عاصفة رعدية متوقعة قرب نظامك" : "💨 رياح قوية متوقعة"}</b>
+        <div style="margin-top:4px">${s.level ? when : ""}${s.hail ? " · احتمال بَرَد" : ""}${s.wind ? ` · رياح حتى ${s.gustMax} كم/س` : ""}</div>
+        <div style="margin-top:8px;font-size:13px;line-height:1.7">• لا تصعد إلى السطح ولا تلمس الألواح أو الهيكل أو الكابلات أثناء البرق.<br>• افصل الأجهزة الحساسة (تلفزيون، كمبيوتر، راوتر) عن الكهرباء.<br>• خفّف الاستهلاك ليبقى في البطارية احتياط إذا انقطعت الكهرباء.${s.wind ? "<br>• أبعد الأغراض الخفيفة عن السطح لكي لا تصطدم بالألواح." : ""}</div></div>`;
+    }
+    $("stormB").innerHTML = banner;
+    const al = (w.alerts || []).map((a) => `<div class="alert ${a.sev}">${esc(a.text)}</div>`).join("");
+    const days = (w.days || []).map((d, i) => { const dt = new Date(d.date + "T12:00:00"); return `<div class="wd"><span><b>${i === 0 ? "اليوم" : i === 1 ? "غداً" : WD[dt.getDay()]}</b><br><span class="muted">${d.date.slice(8)}/${d.date.slice(5, 7)}</span></span>
+      <span class="ic">${d.thunderH > 0 ? "⛈️" : wIcon(d.code)}</span>
+      <span>${f(d.tmax, 0)}° / ${f(d.tmin, 0)}°${d.rain >= 0.5 ? ` · 🌧️ ${f(d.rain, 0)} مم` : ""}${d.gust >= 50 ? ` · 💨 ${d.gust}` : ""}${d.thunderH > 0 ? `<br><b style="color:#5b2a86">⚡ عواصف رعدية${d.thunderAt ? " من " + d.thunderAt : ""}${d.hail ? " + بَرَد" : ""}</b>` : ""}</span>
+      <span class="ltr" style="font-weight:700;color:#e08a00">${d.pv !== null && d.pv !== undefined ? "☀️ " + f(d.pv, 0) + " kWh" : ""}</span></div>`; }).join("");
+    $("wx").innerHTML = `<h3>⛈️ الطقس والعواصف</h3>${w.approx ? `<div class="alert med">📍 موقع نظامك غير مؤكَّد بعد، فالطقس تقريبي. أكّد الموقع من الأعلى.</div>` : ""}${al || (s && !s.level && !s.wind ? `<div class="alert low">✅ لا عواصف رعدية متوقعة قرب نظامك في الساعات القادمة.</div>` : "")}
+      ${days}<div class="muted" style="margin-top:6px">☀️ = الإنتاج الشمسي المتوقع لنظامك</div>
+      <div style="margin-top:10px;text-align:center"><a class="btn2" target="_blank" href="https://map.blitzortung.org/#10/${w.lat.toFixed(4)}/${w.lng.toFixed(4)}">⚡ خريطة البرق المباشرة حول نظامك</a></div>`;
+  } catch (e) { $("wx").innerHTML = `<h3>⛈️ الطقس والعواصف</h3><div class="muted">تعذر تحميل الطقس الآن.</div>`; }
+}
+
+// ---------- maintenance ----------
+let reqKinds = null, reqKind = null, reqPhoto = null;
+const KDEF = { outage: "النظام لا يعمل / انقطاع الكهرباء", battery: "مشكلة في البطارية", gen: "مشكلة في المولد أو التحويل", alarm: "رسالة خطأ أو صوت إنذار", smell: "رائحة أو دخان أو حرارة زائدة", panels: "الألواح (تنظيف، كسر، تثبيت)", low: "الإنتاج أقل من المعتاد", other: "طلب آخر" };
+function openReq() {
+  const K = reqKinds || KDEF; reqKind = null; reqPhoto = null;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem("icoolReq") || "{}"); } catch (e) {}
+  $("reqF").innerHTML = `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><b>ما المشكلة؟</b>
+    <div class="chips">${Object.entries(K).map(([k, v]) => `<button class="chip" data-k="${k}" onclick="pickKind('${k}')">${esc(v)}</button>`).join("")}</div>
+    <div id="smellW"></div>
+    <textarea id="rqNote" rows="3" placeholder="اشرح باختصار (مثلاً: ماذا يظهر على الشاشة، منذ متى…)"></textarea>
+    <input class="in" id="rqName" placeholder="الاسم" value="${esc(saved.name || "")}">
+    <input class="in ltr" id="rqPhone" type="tel" placeholder="رقم الهاتف للتواصل" value="${esc(saved.phone || "")}" style="text-align:right">
+    <label class="btn2" style="margin:6px 0">📷 أرفق صورة (اختياري)<input type="file" accept="image/*" capture="environment" style="display:none" onchange="pickPhoto(this)"></label> <span id="rqPh" class="muted"></span>
+    <div style="margin-top:8px"><button class="btn" id="rqSend" onclick="sendReq()">📤 أرسل الطلب</button> <button class="btn2" onclick="$('reqF').innerHTML=''">إلغاء</button></div><div id="rqMsg" style="margin-top:8px"></div></div>`;
+}
+function pickKind(k) { reqKind = k; document.querySelectorAll("#reqF .chip").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  $("smellW").innerHTML = k === "smell" ? `<div class="alert high">🚨 إذا كان هناك دخان أو نار: ابتعد فوراً، لا تستعمل الماء، افصل القواطع فقط إذا كان ذلك آمناً، واتصل بالدفاع المدني <a href="tel:125">125</a> وعلى iCOOL <a href="tel:+9613715512">03 715 512</a>.</div>` : ""; }
+function pickPhoto(inp) {
+  const file = inp.files && inp.files[0]; if (!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const m = 1280, k = Math.min(1, m / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); reqPhoto = c.toDataURL("image/jpeg", 0.75); $("rqPh").textContent = "✅ تم إرفاق الصورة"; URL.revokeObjectURL(url); };
+  img.src = url;
+}
+async function sendReq() {
+  if (!reqKind) return ($("rqMsg").innerHTML = `<div class="alert med">اختر نوع المشكلة أولاً.</div>`);
+  const b = { kind: reqKind, note: $("rqNote").value, name: $("rqName").value, phone: $("rqPhone").value, photo: reqPhoto };
+  try { localStorage.setItem("icoolReq", JSON.stringify({ name: b.name, phone: b.phone })); } catch (e) {}
+  $("rqSend").disabled = true; $("rqMsg").innerHTML = `<div class="muted">جاري الإرسال…</div>`;
+  try {
+    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=mreq`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error);
+    $("reqF").innerHTML = `<div class="alert low" style="margin-top:10px">✅ تم إرسال طلبك رقم <b>#${j.id}</b> إلى فريق iCOOL، وسنتواصل معك قريباً.<div style="margin-top:8px"><a class="btn2" href="${j.wa}" target="_blank">💬 أرسل نسخة على واتساب أيضاً</a></div></div>`;
+    loadReqs();
+  } catch (e) { $("rqMsg").innerHTML = `<div class="alert high">${esc(e.message)}</div>`; $("rqSend").disabled = false; }
+}
+async function loadReqs() {
+  try {
+    const r = await api("tickets"); reqKinds = r.kinds; const ts = r.tickets || [];
+    $("reqL").innerHTML = ts.length ? `<div class="muted" style="margin:6px 0 2px">طلباتك:</div>` + ts.map((t) => `<div class="tk"><span>#${t.id} · ${esc(t.title)}<br><span class="muted">${new Date(t.created_at).toLocaleDateString("en-GB")}</span></span><span class="pill p-${t.status}">${esc((r.status || {})[t.status] || t.status)}</span></div>`).join("") : "";
+  } catch (e) {}
+}
+
+// ---------- safety ----------
+function safetyCard() {
+  return `<div class="card"><h3>⚠️ السلامة والتعامل مع النظام</h3><div class="muted">إرشادات مهمة لك ولعائلتك. أي عمل داخل النظام يقوم به فني iCOOL فقط.</div>
+  <details open><summary>⚡ كهرباء DC من الألواح — خطر حتى لو كان كل شيء مطفأ</summary><ul>
+    <li>الألواح تولّد جهداً مستمراً (DC) عالياً قد يتجاوز <b>500 فولت</b> طالما هناك ضوء، حتى لو أطفأت الانفرتر أو فصلت القواطع.</li>
+    <li>لا تفك ولا توصل موصلات الألواح (MC4) ولا تلمس أي كابل مقشور أو مكسور، ولا تفتح علب الفيوزات أو الحماية.</li>
+    <li>شرارة الـ DC لا تنطفئ بسهولة مثل كهرباء البيت، ويمكن أن تسبب حريقاً أو حروقاً خطيرة.</li>
+    <li>لا تقطع أو تثقب أي كابل على السطح، ولا تركّب أشياء على هيكل الألواح.</li></ul></details>
+  <details><summary>🔋 البطارية</summary><ul>
+    <li>البطارية مشحونة دائماً، وأطرافها تعطي تياراً عالياً جداً. لا تفتح غطاءها ولا تضع عليها أي أغراض.</li>
+    <li>أبقِها بعيدة عن الماء والحرارة والشمس المباشرة، واترك مكان التهوية حولها مفتوحاً.</li>
+    <li>إذا لاحظت <b>انتفاخاً أو رائحة أو دخاناً أو صوت طقطقة</b>: ابتعد، افصل قاطع البطارية فقط إذا كان ذلك آمناً، واتصل فوراً.</li></ul></details>
+  <details><summary>🔌 الإطفاء والتشغيل الصحيح (فقط عند الضرورة أو بطلب من فني iCOOL)</summary>
+    <p><b>الإطفاء:</b></p><ol><li> أطفئ الأحمال الكبيرة (مكيفات، سخان…)</li><li> أطفئ الانفرتر من زر التشغيل أو الشاشة</li><li>افصل قواطع الـ AC (الدولة/المولد والخرج)</li><li>افصل مفتاح الألواح DC (PV Switch)</li><li>افصل قاطع البطارية</li></ol>
+    <p><b>التشغيل:</b> بالعكس — قاطع البطارية ← مفتاح الألواح DC ← الانفرتر ← قواطع AC، ثم شغّل الأحمال تدريجياً.</p>
+    <p class="muted">لا تغيّر إعدادات الانفرتر أو المولد أو التحويل (Changeover) بدون الرجوع إلى iCOOL.</p></details>
+  <details><summary>🔥 في حال حريق أو دخان</summary><ul>
+    <li><b>لا تستعمل الماء</b> على الانفرتر أو البطارية أو الكابلات أو الألواح.</li>
+    <li>استعمل طفاية <b>CO₂</b> أو <b>بودرة</b> فقط إذا كان الحريق صغيراً وآمناً، وإلا اخرج فوراً.</li>
+    <li>اتصل بالدفاع المدني <a href="tel:125"><b>125</b></a> وأخبرهم أن في المبنى نظام طاقة شمسية وبطاريات، ثم اتصل بـ iCOOL.</li></ul></details>
+  <details><summary>⛈️ وقت العواصف والبرق</summary><ul>
+    <li>لا تصعد إلى السطح ولا تقترب من الألواح والهيكل والكابلات أثناء البرق.</li>
+    <li>النظام محمي بالتأريض وحماية الصواعق (SPD)، ولا حاجة لإطفائه عادةً.</li>
+    <li>افصل الأجهزة الحساسة عن البريز، وخفّف الاستهلاك ليبقى احتياط في البطارية.</li>
+    <li>بعد العاصفة، إذا ظهرت رسالة خطأ أو انخفض الإنتاج كثيراً، أرسل طلب صيانة.</li></ul></details>
+  <details><summary>🧽 تنظيف الألواح</summary><ul>
+    <li>نظّف صباحاً باكراً أو مساءً عندما تكون الألواح باردة، بماء عادي وممسحة ناعمة.</li>
+    <li>لا تستعمل مواد كاشطة أو ضغط ماء عالي، ولا ترشّ ماء بارد على ألواح ساخنة.</li>
+    <li>لا تمشِ ولا تقف على الألواح، وانتبه لحافة السطح. إذا كان التنظيف صعباً اطلب الخدمة من iCOOL.</li></ul></details>
+  <details><summary>🏠 غرفة الكهرباء</summary><ul>
+    <li>نظيفة وجافة ومهوّاة، لا تخزّن فيها بنزين أو مازوت أو كرتون أو أغراض قابلة للاشتعال.</li>
+    <li>امنع الأطفال من الدخول أو اللعب بالقواطع والشاشة.</li>
+    <li>لا تغطِّ الانفرتر ولا تسدّ فتحات التهوية.</li></ul></details>
+  <details><summary>🚦 متى تتصل بنا فوراً</summary><ul>
+    <li>رائحة حريق أو دخان أو صوت طقطقة أو شرارة.</li><li>رسالة خطأ (Fault/Alarm) على الشاشة لا تزول.</li>
+    <li>البطارية لا تشحن نهاراً والطقس مشمس.</li><li>القواطع تفصل بشكل متكرر.</li><li>كسر أو تحرك في الألواح أو الهيكل بعد عاصفة.</li></ul></details>
+  <div style="margin-top:10px;text-align:center"><a class="btn" href="tel:+9613715512">📞 iCOOL: 03 715 512</a></div></div>`;
 }
 if (window.Chart) { Chart.defaults.font.family = "Cairo"; }
 init();
