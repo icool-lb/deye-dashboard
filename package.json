@@ -1,1 +1,11 @@
-{ "name": "icool-deye-monitor", "private": true, "type": "module", "engines": { "node": ">=18" } }
+{
+ "name": "icool-deye-monitor",
+ "private": true,
+ "type": "module",
+ "engines": {
+  "node": ">=18"
+ },
+ "dependencies": {
+  "mqtt": "^5.10.1"
+ }
+}
