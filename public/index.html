@@ -1024,28 +1024,35 @@ function renderDoctor(R, cached) {
 }
 
 
-// ---------- smart loads (eWeLink + Gree+ cloud) ----------
-let ewDevs = null, grDevs = null, sfLoads = null;
+// ---------- smart loads (eWeLink + Gree+ cloud), accounts linked per system ----------
+let ewDevs = null, grDevs = null, sfLoads = null, ldSid = null;
 async function loadLoadsCard() {
   const box = $("loadsBox"); if (!box) return;
+  const sid = String(stId(cur)); ldSid = sid; ewDevs = null; grDevs = null;
   box.innerHTML = '<div class="card loading">الأحمال الذكية…</div>';
   try {
-    const [st, gr, fl] = await Promise.all([api("ewelink").catch((e) => ({ error: e.message })), api("gree").catch((e) => ({ error: e.message })), api(`sfile?id=${stId(cur)}`)]);
+    const [st, gr, fl] = await Promise.all([api(`ewelink?id=${sid}`).catch((e) => ({ error: e.message })), api(`gree?id=${sid}`).catch((e) => ({ error: e.message })), api(`sfile?id=${sid}`)]);
+    if (ldSid !== sid) return;
     sfile = fl; sfLoads = (fl.data?.loads || []).map((x) => ({ ...x }));
-    const ewOk = st.configured && st.linked, grOk = gr.configured;
-    const head = `<h3>🔌 الأحمال الذكية (eWeLink / Sonoff + مكيفات Gree)</h3><div class="muted" style="font-size:12.5px">تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة/المكيف فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
-    const ewLine = !st.configured ? `<div class="fd warn" style="margin-top:6px;font-size:12px">eWeLink: لم يُضف EWELINK_APPID / EWELINK_SECRET بعد (Redirect: <span class="ltr">${esc(st.redirect || "")}</span>)</div>`
-      : !st.linked ? `<div style="margin-top:6px"><button class="or" onclick="ewLogin()">ربط حساب eWeLink الخاص بـ iCOOL</button> <span class="muted" style="font-size:12px">ثم يشارك الزبون أجهزة Sonoff مع هذا الحساب.</span></div>`
-      : `<div class="muted" style="font-size:12px;margin-top:4px">✅ eWeLink مربوط (${esc(st.region || "")})</div>`;
-    const grLine = !grOk ? `<div class="fd warn" style="margin-top:6px;font-size:12px">Gree+: أضف GREE_USER و GREE_PASS (حساب Gree+ الخاص بـ iCOOL) في إعدادات Vercel، ثم يشارك الزبون مكيفاته مع هذا الحساب من تطبيق Gree+.</div>`
-      : `<div class="muted" style="font-size:12px;margin-top:4px">✅ Gree+ ${esc(gr.user || "")}${gr.region ? " — " + esc(gr.region) : " — المنطقة تُكتشف عند أول دخول"} <button class="ghost" style="padding:2px 8px" onclick="grLogin(this)">اختبار الدخول</button></div>`;
-    if (!ewOk && !grOk) { box.innerHTML = `<div class="card">${head}${ewLine}${grLine}</div>`; return; }
-    box.innerHTML = `<div class="card">${head}${ewLine}${grLine}
-      <label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="ldOn" ${fl.data?.loadsOn === false ? "" : "checked"}> التحكم التلقائي مفعّل لهذا النظام</label>
+    const ewOk = st.configured && st.linked, grOk = !!gr.linked;
+    const head = `<h3>🔌 الأحمال الذكية لهذا النظام (Sonoff + مكيفات Gree)</h3><div class="muted" style="font-size:12.5px">كل نظام له حساباته الخاصة: حساب Gree+ وحساب eWeLink تبع الزبون. تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة/المكيف فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
+    const ewLine = !st.configured ? `<div class="fd warn" style="margin-top:6px;font-size:12px">eWeLink: لم يُضف EWELINK_APPID / EWELINK_SECRET بعد.</div>`
+      : !st.linked ? `<div style="margin-top:8px"><b style="font-size:13px">Sonoff / eWeLink:</b> غير مربوط. <button class="or" onclick="ewLogin()">ربط حساب eWeLink لهذا النظام</button><div class="muted" style="font-size:11.5px">يفتح صفحة eWeLink: يدخل الزبون (أو أنت بحسابه) ويوافق.</div></div>`
+      : `<div class="muted" style="font-size:12px;margin-top:6px">✅ eWeLink مربوط بهذا النظام (${esc(st.region || "")}) <button class="ghost" style="padding:2px 8px" onclick="ewUnlink()">فصل</button></div>`;
+    const grLine = grOk ? `<div class="muted" style="font-size:12px;margin-top:4px">✅ Gree+ ${esc(gr.user || "")}${gr.region ? " — " + esc(gr.region) : ""}${gr.source === "env" ? " (حساب AMN)" : ""} ${gr.source === "linked" ? `<button class="ghost" style="padding:2px 8px" onclick="grUnlink()">فصل</button>` : ""}</div>`
+      : `<div style="margin-top:8px"><b style="font-size:13px">مكيفات Gree (Gree+):</b> غير مربوط.
+        <div class="row" style="margin-top:4px;gap:4px;flex-wrap:wrap"><input id="grU" type="email" placeholder="إيميل حساب Gree+ للزبون" style="flex:1;min-width:170px" autocomplete="off">
+        <input id="grP" type="password" placeholder="كلمة السر" style="flex:1;min-width:120px" autocomplete="new-password">
+        <select id="grR" style="width:auto"><option value="">المنطقة: تلقائي</option><option>Middle East</option><option>Europe</option></select>
+        <button class="or" onclick="grLink(this)">ربط</button></div>
+        <div class="muted" style="font-size:11.5px">تُجرّب المنصة الدخول أولاً، ولا تحفظ شيئاً إذا فشل. كلمة السر تُحفظ مشفّرة.</div></div>`;
+    const any = ewOk || grOk || sfLoads.length;
+    box.innerHTML = `<div class="card">${head}${grLine}${ewLine}${any ? `
+      <label style="font-size:13px;display:block;margin:8px 0 6px"><input type="checkbox" id="ldOn" ${fl.data?.loadsOn === false ? "" : "checked"}> التحكم التلقائي مفعّل لهذا النظام</label>
       <div class="tw"><table class="tou" id="ldTable"><thead><tr><th>الحمل</th><th>kW</th><th>أولوية</th><th>بطارية لا تكفي</th><th>افصل تحت %</th><th>على الفائض فقط</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div class="row" style="margin-top:6px">${ewOk ? `<button class="ghost" onclick="ewLoadDevs()">+ جهاز eWeLink</button>` : ""}${grOk ? ` <button class="ghost" onclick="grLoadDevs()">+ مكيف Gree</button>` : ""}<span id="ewPick"></span></div>
+      <div class="row" style="margin-top:6px">${grOk ? `<button class="ghost" onclick="grLoadDevs()">+ مكيف Gree</button>` : ""}${ewOk ? ` <button class="ghost" onclick="ewLoadDevs()">+ جهاز Sonoff</button>` : ""}<span id="ewPick"></span></div>
       <div id="grState"></div>
-      <button style="margin-top:8px" onclick="saveLoads()">حفظ الأحمال</button><div id="ldMsg" class="muted" style="font-size:12px;margin-top:4px"></div></div>`;
+      <button style="margin-top:8px" onclick="saveLoads()">حفظ الأحمال</button><div id="ldMsg" class="muted" style="font-size:12px;margin-top:4px"></div>` : ""}</div>`;
     renderLoads();
   } catch (e) { box.innerHTML = `<div class="card fd warn">${esc(e.message)}</div>`; }
 }
@@ -1059,11 +1066,20 @@ function renderLoads() {
     <td><input type="checkbox" ${l.solarOnly ? "checked" : ""} onchange="sfLoads[${i}].solarOnly=this.checked"></td>
     <td style="white-space:nowrap"><button class="ghost" style="padding:3px 7px" onclick="ldToggle(${i},true)">▶</button><button class="ghost" style="padding:3px 7px" onclick="ldToggle(${i},false)">⏸</button>${l.kind === "gree" ? `<button class="ghost" style="padding:3px 7px" onclick="grRead(${i})">🌡</button>` : ""}<button class="ghost" style="padding:3px 7px" onclick="sfLoads.splice(${i},1);renderLoads()">✕</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">لا توجد أحمال بعد</td></tr>';
 }
-async function ewLogin() { try { const r = await api("ewelink?op=login"); location.href = r.url; } catch (e) { showErr(e.message); } }
+async function ewLogin() { try { const r = await api(`ewelink?id=${ldSid}&op=login`); location.href = r.url; } catch (e) { showErr(e.message); } }
+async function ewUnlink() { if (!confirm("فصل حساب eWeLink عن هذا النظام؟")) return; try { await apiPost("ewelink", { id: ldSid, op: "unlink" }); loadLoadsCard(); } catch (e) { showErr(e.message); } }
+async function grLink(btn) {
+  const user = $("grU").value.trim(), pass = $("grP").value;
+  if (!user || !pass) return showErr("أدخل الإيميل وكلمة السر");
+  btn.disabled = true; btn.textContent = "…";
+  try { const r = await apiPost("gree", { id: ldSid, op: "link", user, pass, region: $("grR").value }); $("grP").value = ""; alert(`✅ رُبط حساب Gree+ بهذا النظام (${r.region})`); loadLoadsCard(); }
+  catch (e) { btn.disabled = false; btn.textContent = "ربط"; showErr(e.message); }
+}
+async function grUnlink() { if (!confirm("فصل حساب Gree+ عن هذا النظام؟")) return; try { await apiPost("gree", { id: ldSid, op: "unlink" }); loadLoadsCard(); } catch (e) { showErr(e.message); } }
 async function ewLoadDevs() {
   $("ewPick").textContent = "…";
   try {
-    ewDevs = ewDevs || (await api("ewelink?op=devices")).devices;
+    ewDevs = ewDevs || (await api(`ewelink?id=${ldSid}&op=devices`)).devices;
     const opts = ewDevs.flatMap((d) => d.channels ? d.channels.map((c) => [`${d.id}|${c.outlet}`, `${d.name} — قناة ${c.outlet + 1}${d.online ? "" : " (غير متصل)"}`]) : [[`${d.id}|`, `${d.name}${d.online ? "" : " (غير متصل)"}`]]);
     $("ewPick").innerHTML = `<select id="ewSel" style="max-width:200px">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select> <button onclick="ewAdd()">أضف</button>`;
   } catch (e) { $("ewPick").textContent = ""; showErr(e.message); }
@@ -1072,13 +1088,12 @@ function ewAdd() {
   const [id, outlet] = $("ewSel").value.split("|"); const d = ewDevs.find((x) => x.id === id);
   sfLoads.push({ kind: "ewelink", id, outlet: outlet === "" ? null : Number(outlet), name: d?.name || id, kw: 1, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
 }
-async function grLogin(btn) { btn.disabled = true; try { const r = await api("gree?op=login"); btn.textContent = `✅ ${r.region}`; } catch (e) { btn.textContent = "❌"; showErr(e.message); } }
 async function grLoadDevs() {
   $("ewPick").textContent = "…";
   try {
-    grDevs = (await api("gree?op=devices")).devices;
-    if (!grDevs.length) { $("ewPick").textContent = " لا توجد مكيفات على حساب Gree+ بعد"; return; }
-    $("ewPick").innerHTML = `<select id="grSel" style="max-width:220px">${grDevs.map((d) => `<option value="${esc(d.mac)}">${esc(d.name)}${d.room ? " — " + esc(d.room) : ""}${d.home ? " (" + esc(d.home) + ")" : ""}${d.online ? "" : " — غير متصل"}</option>`).join("")}</select> <button onclick="grAdd()">أضف</button>`;
+    grDevs = (await api(`gree?id=${ldSid}&op=devices`)).devices;
+    if (!grDevs.length) { $("ewPick").textContent = " لا توجد مكيفات على حساب Gree+ هذا"; return; }
+    $("ewPick").innerHTML = `<select id="grSel" style="max-width:220px">${grDevs.map((d) => `<option value="${esc(d.mac)}">${esc(d.name)}${d.room ? " — " + esc(d.room) : ""}${d.online ? "" : " — غير متصل"}</option>`).join("")}</select> <button onclick="grAdd()">أضف</button>`;
   } catch (e) { $("ewPick").textContent = ""; showErr(e.message); }
 }
 function grAdd() {
@@ -1089,27 +1104,27 @@ function grAdd() {
 async function ldToggle(i, on) {
   const l = sfLoads[i];
   $("ldMsg").textContent = `${on ? "تشغيل" : "فصل"} ${l.name}…`;
-  try { if (l.kind === "gree") await apiPost("gree", { mac: l.id, on }); else await apiPost("ewelink", { id: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { $("ldMsg").textContent = ""; showErr(e.message); }
+  try { if (l.kind === "gree") await apiPost("gree", { id: ldSid, mac: l.id, on }); else await apiPost("ewelink", { id: ldSid, dev: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { $("ldMsg").textContent = ""; showErr(e.message); }
 }
 async function grRead(i) {
   const l = sfLoads[i], box = $("grState"); box.innerHTML = `<div class="muted" style="font-size:12px;margin-top:6px">قراءة ${esc(l.name)}…</div>`;
   try {
-    const s = (await api(`gree?op=state&mac=${encodeURIComponent(l.id)}`)).state;
+    const s = (await api(`gree?id=${ldSid}&op=state&mac=${encodeURIComponent(l.id)}`)).state;
     const M = { auto: "أوتو", cool: "تبريد", dry: "تجفيف", fan: "مروحة", heat: "تدفئة" };
     box.innerHTML = `<div class="fd" style="margin-top:6px;font-size:13px">❄️ <b>${esc(l.name)}</b>: ${s.on ? "🟢 شغّال" : "⚪ مطفأ"} — ${M[s.mode] || "—"} — الضبط ${s.setC ?? "—"}°C — الغرفة ${s.roomC ?? "—"}°C${s.outC !== null ? ` — الخارج ${s.outC}°C` : ""}
       <div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap"><select id="grMode">${Object.entries(M).map(([k, t]) => `<option value="${k}" ${k === s.mode ? "selected" : ""}>${t}</option>`).join("")}</select>
       <input id="grTemp" type="number" min="16" max="30" value="${s.setC ?? 24}" style="width:56px"> °C
-      <button onclick="grApply(${i})">تطبيق</button></div></div>`;
+      <button onclick="grApply(${i})">تشغيل بهذا الضبط</button></div></div>`;
   } catch (e) { box.innerHTML = `<div class="fd warn" style="margin-top:6px;font-size:12px">${esc(e.message)}</div>`; }
 }
 async function grApply(i) {
   const l = sfLoads[i];
-  try { await apiPost("gree", { mac: l.id, on: true, mode: $("grMode").value, setC: +$("grTemp").value }); $("ldMsg").textContent = `ضُبط ${l.name} ✓`; setTimeout(() => grRead(i), 1500); } catch (e) { showErr(e.message); }
+  try { await apiPost("gree", { id: ldSid, mac: l.id, on: true, mode: $("grMode").value, setC: +$("grTemp").value }); $("ldMsg").textContent = `ضُبط ${l.name} ✓`; setTimeout(() => grRead(i), 2500); } catch (e) { showErr(e.message); }
 }
 async function saveLoads() {
   try { const data = { ...(sfile?.data || {}), loads: sfLoads, loadsOn: $("ldOn").checked }; await apiPost("sfile", { station_id: stId(cur), data }); sfile.data = data; $("ldMsg").textContent = "تم الحفظ ✓ — يعمل التحكم كل 5 دقائق"; } catch (e) { showErr(e.message); }
 }
-if (/ewelink=ok/.test(location.search)) setTimeout(() => alert("✅ تم ربط حساب eWeLink"), 500);
+if (/ewelink=ok/.test(location.search)) setTimeout(() => alert("✅ تم ربط حساب eWeLink بهذا النظام"), 800);
 
 // ---------------- demo data (open with ?demo) ----------------
 function demoApi(path) {
