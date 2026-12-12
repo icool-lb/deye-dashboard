@@ -1024,34 +1024,40 @@ function renderDoctor(R, cached) {
 }
 
 
-// ---------- smart loads (eWeLink) ----------
-let ewDevs = null, sfLoads = null;
+// ---------- smart loads (eWeLink + Gree+ cloud) ----------
+let ewDevs = null, grDevs = null, sfLoads = null;
 async function loadLoadsCard() {
   const box = $("loadsBox"); if (!box) return;
   box.innerHTML = '<div class="card loading">الأحمال الذكية…</div>';
   try {
-    const [st, fl] = await Promise.all([api("ewelink"), api(`sfile?id=${stId(cur)}`)]);
+    const [st, gr, fl] = await Promise.all([api("ewelink").catch((e) => ({ error: e.message })), api("gree").catch((e) => ({ error: e.message })), api(`sfile?id=${stId(cur)}`)]);
     sfile = fl; sfLoads = (fl.data?.loads || []).map((x) => ({ ...x }));
-    const head = `<h3>🔌 الأحمال الذكية (eWeLink / Sonoff)</h3><div class="muted" style="font-size:12.5px">تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
-    if (!st.configured) { box.innerHTML = `<div class="card">${head}<div class="fd warn" style="margin-top:8px">لم يُضف مفتاح تطبيق eWeLink بعد (EWELINK_APPID و EWELINK_SECRET). أنشئ تطبيقاً على dev.ewelink.cc وضع Redirect URL:<br><span class="ltr" style="font-size:12px">${esc(st.redirect)}</span></div></div>`; return; }
-    if (!st.linked) { box.innerHTML = `<div class="card">${head}<button class="or" style="margin-top:8px" onclick="ewLogin()">ربط حساب eWeLink الخاص بـ iCOOL</button><div class="muted" style="font-size:12px;margin-top:4px">بعد الربط، اطلب من الزبون مشاركة أجهزة Sonoff مع هذا الحساب من تطبيق eWeLink.</div></div>`; return; }
-    box.innerHTML = `<div class="card">${head}<div class="muted" style="font-size:12px;margin-top:4px">✅ الحساب مربوط (${esc(st.region || "")})</div>
+    const ewOk = st.configured && st.linked, grOk = gr.configured;
+    const head = `<h3>🔌 الأحمال الذكية (eWeLink / Sonoff + مكيفات Gree)</h3><div class="muted" style="font-size:12.5px">تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة/المكيف فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
+    const ewLine = !st.configured ? `<div class="fd warn" style="margin-top:6px;font-size:12px">eWeLink: لم يُضف EWELINK_APPID / EWELINK_SECRET بعد (Redirect: <span class="ltr">${esc(st.redirect || "")}</span>)</div>`
+      : !st.linked ? `<div style="margin-top:6px"><button class="or" onclick="ewLogin()">ربط حساب eWeLink الخاص بـ iCOOL</button> <span class="muted" style="font-size:12px">ثم يشارك الزبون أجهزة Sonoff مع هذا الحساب.</span></div>`
+      : `<div class="muted" style="font-size:12px;margin-top:4px">✅ eWeLink مربوط (${esc(st.region || "")})</div>`;
+    const grLine = !grOk ? `<div class="fd warn" style="margin-top:6px;font-size:12px">Gree+: أضف GREE_USER و GREE_PASS (حساب Gree+ الخاص بـ iCOOL) في إعدادات Vercel، ثم يشارك الزبون مكيفاته مع هذا الحساب من تطبيق Gree+.</div>`
+      : `<div class="muted" style="font-size:12px;margin-top:4px">✅ Gree+ ${esc(gr.user || "")}${gr.region ? " — " + esc(gr.region) : " — المنطقة تُكتشف عند أول دخول"} <button class="ghost" style="padding:2px 8px" onclick="grLogin(this)">اختبار الدخول</button></div>`;
+    if (!ewOk && !grOk) { box.innerHTML = `<div class="card">${head}${ewLine}${grLine}</div>`; return; }
+    box.innerHTML = `<div class="card">${head}${ewLine}${grLine}
       <label style="font-size:13px;display:block;margin:6px 0"><input type="checkbox" id="ldOn" ${fl.data?.loadsOn === false ? "" : "checked"}> التحكم التلقائي مفعّل لهذا النظام</label>
       <div class="tw"><table class="tou" id="ldTable"><thead><tr><th>الحمل</th><th>kW</th><th>أولوية</th><th>بطارية لا تكفي</th><th>افصل تحت %</th><th>على الفائض فقط</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div class="row" style="margin-top:6px"><button class="ghost" onclick="ewLoadDevs()">+ إضافة جهاز من eWeLink</button><span id="ewPick"></span></div>
+      <div class="row" style="margin-top:6px">${ewOk ? `<button class="ghost" onclick="ewLoadDevs()">+ جهاز eWeLink</button>` : ""}${grOk ? ` <button class="ghost" onclick="grLoadDevs()">+ مكيف Gree</button>` : ""}<span id="ewPick"></span></div>
+      <div id="grState"></div>
       <button style="margin-top:8px" onclick="saveLoads()">حفظ الأحمال</button><div id="ldMsg" class="muted" style="font-size:12px;margin-top:4px"></div></div>`;
     renderLoads();
   } catch (e) { box.innerHTML = `<div class="card fd warn">${esc(e.message)}</div>`; }
 }
 function renderLoads() {
   const tb = $("ldTable")?.tBodies[0]; if (!tb) return;
-  tb.innerHTML = sfLoads.map((l, i) => `<tr><td><input value="${esc(l.name)}" onchange="sfLoads[${i}].name=this.value" style="width:110px"><div class="muted ltr" style="font-size:10px">${esc(l.id)}${l.outlet !== null && l.outlet !== undefined && l.outlet !== "" ? " #" + l.outlet : ""}</div></td>
+  tb.innerHTML = sfLoads.map((l, i) => `<tr><td>${l.kind === "gree" ? "❄️ " : ""}<input value="${esc(l.name)}" onchange="sfLoads[${i}].name=this.value" style="width:110px"><div class="muted ltr" style="font-size:10px">${l.kind === "gree" ? "Gree " : ""}${esc(l.id)}${l.outlet !== null && l.outlet !== undefined && l.outlet !== "" ? " #" + l.outlet : ""}</div></td>
     <td><input type="number" step="0.1" value="${l.kw ?? 1}" onchange="sfLoads[${i}].kw=+this.value" style="width:56px"></td>
     <td><input type="number" value="${l.priority ?? i + 1}" onchange="sfLoads[${i}].priority=+this.value" style="width:44px"></td>
     <td><input type="checkbox" ${l.shedOnRuntime !== false ? "checked" : ""} onchange="sfLoads[${i}].shedOnRuntime=this.checked"></td>
     <td><input type="number" value="${l.shedBelowSoc ?? ""}" placeholder="—" onchange="sfLoads[${i}].shedBelowSoc=+this.value||null" style="width:50px"></td>
     <td><input type="checkbox" ${l.solarOnly ? "checked" : ""} onchange="sfLoads[${i}].solarOnly=this.checked"></td>
-    <td style="white-space:nowrap"><button class="ghost" style="padding:3px 7px" onclick="ewToggle(${i},true)">▶</button><button class="ghost" style="padding:3px 7px" onclick="ewToggle(${i},false)">⏸</button><button class="ghost" style="padding:3px 7px" onclick="sfLoads.splice(${i},1);renderLoads()">✕</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">لا توجد أحمال بعد</td></tr>';
+    <td style="white-space:nowrap"><button class="ghost" style="padding:3px 7px" onclick="ldToggle(${i},true)">▶</button><button class="ghost" style="padding:3px 7px" onclick="ldToggle(${i},false)">⏸</button>${l.kind === "gree" ? `<button class="ghost" style="padding:3px 7px" onclick="grRead(${i})">🌡</button>` : ""}<button class="ghost" style="padding:3px 7px" onclick="sfLoads.splice(${i},1);renderLoads()">✕</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">لا توجد أحمال بعد</td></tr>';
 }
 async function ewLogin() { try { const r = await api("ewelink?op=login"); location.href = r.url; } catch (e) { showErr(e.message); } }
 async function ewLoadDevs() {
@@ -1064,9 +1070,42 @@ async function ewLoadDevs() {
 }
 function ewAdd() {
   const [id, outlet] = $("ewSel").value.split("|"); const d = ewDevs.find((x) => x.id === id);
-  sfLoads.push({ id, outlet: outlet === "" ? null : Number(outlet), name: d?.name || id, kw: 1, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
+  sfLoads.push({ kind: "ewelink", id, outlet: outlet === "" ? null : Number(outlet), name: d?.name || id, kw: 1, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
 }
-async function ewToggle(i, on) { const l = sfLoads[i]; try { await apiPost("ewelink", { id: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { showErr(e.message); } }
+async function grLogin(btn) { btn.disabled = true; try { const r = await api("gree?op=login"); btn.textContent = `✅ ${r.region}`; } catch (e) { btn.textContent = "❌"; showErr(e.message); } }
+async function grLoadDevs() {
+  $("ewPick").textContent = "…";
+  try {
+    grDevs = (await api("gree?op=devices")).devices;
+    if (!grDevs.length) { $("ewPick").textContent = " لا توجد مكيفات على حساب Gree+ بعد"; return; }
+    $("ewPick").innerHTML = `<select id="grSel" style="max-width:220px">${grDevs.map((d) => `<option value="${esc(d.mac)}">${esc(d.name)}${d.room ? " — " + esc(d.room) : ""}${d.home ? " (" + esc(d.home) + ")" : ""}${d.online ? "" : " — غير متصل"}</option>`).join("")}</select> <button onclick="grAdd()">أضف</button>`;
+  } catch (e) { $("ewPick").textContent = ""; showErr(e.message); }
+}
+function grAdd() {
+  const mac = $("grSel").value, d = grDevs.find((x) => x.mac === mac);
+  if (sfLoads.some((l) => l.kind === "gree" && l.id === mac)) return;
+  sfLoads.push({ kind: "gree", id: mac, outlet: null, name: d?.name || mac, kw: 1.2, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
+}
+async function ldToggle(i, on) {
+  const l = sfLoads[i];
+  $("ldMsg").textContent = `${on ? "تشغيل" : "فصل"} ${l.name}…`;
+  try { if (l.kind === "gree") await apiPost("gree", { mac: l.id, on }); else await apiPost("ewelink", { id: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { $("ldMsg").textContent = ""; showErr(e.message); }
+}
+async function grRead(i) {
+  const l = sfLoads[i], box = $("grState"); box.innerHTML = `<div class="muted" style="font-size:12px;margin-top:6px">قراءة ${esc(l.name)}…</div>`;
+  try {
+    const s = (await api(`gree?op=state&mac=${encodeURIComponent(l.id)}`)).state;
+    const M = { auto: "أوتو", cool: "تبريد", dry: "تجفيف", fan: "مروحة", heat: "تدفئة" };
+    box.innerHTML = `<div class="fd" style="margin-top:6px;font-size:13px">❄️ <b>${esc(l.name)}</b>: ${s.on ? "🟢 شغّال" : "⚪ مطفأ"} — ${M[s.mode] || "—"} — الضبط ${s.setC ?? "—"}°C — الغرفة ${s.roomC ?? "—"}°C${s.outC !== null ? ` — الخارج ${s.outC}°C` : ""}
+      <div class="row" style="margin-top:6px;gap:4px;flex-wrap:wrap"><select id="grMode">${Object.entries(M).map(([k, t]) => `<option value="${k}" ${k === s.mode ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <input id="grTemp" type="number" min="16" max="30" value="${s.setC ?? 24}" style="width:56px"> °C
+      <button onclick="grApply(${i})">تطبيق</button></div></div>`;
+  } catch (e) { box.innerHTML = `<div class="fd warn" style="margin-top:6px;font-size:12px">${esc(e.message)}</div>`; }
+}
+async function grApply(i) {
+  const l = sfLoads[i];
+  try { await apiPost("gree", { mac: l.id, on: true, mode: $("grMode").value, setC: +$("grTemp").value }); $("ldMsg").textContent = `ضُبط ${l.name} ✓`; setTimeout(() => grRead(i), 1500); } catch (e) { showErr(e.message); }
+}
 async function saveLoads() {
   try { const data = { ...(sfile?.data || {}), loads: sfLoads, loadsOn: $("ldOn").checked }; await apiPost("sfile", { station_id: stId(cur), data }); sfile.data = data; $("ldMsg").textContent = "تم الحفظ ✓ — يعمل التحكم كل 5 دقائق"; } catch (e) { showErr(e.message); }
 }
