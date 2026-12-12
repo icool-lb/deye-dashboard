@@ -1031,11 +1031,11 @@ async function loadLoadsCard() {
   const sid = String(stId(cur)); ldSid = sid; ewDevs = null; grDevs = null;
   box.innerHTML = '<div class="card loading">الأحمال الذكية…</div>';
   try {
-    const [st, gr, fl] = await Promise.all([api(`ewelink?id=${sid}`).catch((e) => ({ error: e.message })), api(`gree?id=${sid}`).catch((e) => ({ error: e.message })), api(`sfile?id=${sid}`)]);
+    const [st, gr, tu, fl] = await Promise.all([api(`ewelink?id=${sid}`).catch((e) => ({ error: e.message })), api(`gree?id=${sid}`).catch((e) => ({ error: e.message })), api(`tuya?id=${sid}`).catch((e) => ({ error: e.message })), api(`sfile?id=${sid}`)]);
     if (ldSid !== sid) return;
     sfile = fl; sfLoads = (fl.data?.loads || []).map((x) => ({ ...x }));
-    const ewOk = st.configured && st.linked, grOk = !!gr.linked;
-    const head = `<h3>🔌 الأحمال الذكية لهذا النظام (Sonoff + مكيفات Gree)</h3><div class="muted" style="font-size:12.5px">كل نظام له حساباته الخاصة: حساب Gree+ وحساب eWeLink تبع الزبون. تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة/المكيف فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
+    const ewOk = st.configured && st.linked, grOk = !!gr.linked, tuOk = !!tu.linked;
+    const head = `<h3>🔌 الأحمال الذكية لهذا النظام (Smart Life + Sonoff + مكيفات Gree)</h3><div class="muted" style="font-size:12.5px">كل نظام له حساباته الخاصة: حساب Smart Life وحساب Gree+ وحساب eWeLink تبع الزبون. تفصل المنصة الأحمال غير الضرورية تلقائياً عندما البطارية لن تكفي للصباح أو تنزل تحت نسبة معينة، وتشغّل السخان/المضخة/المكيف فقط على فائض الألواح، ثم ترجّع ما فصلته عند رجوع الكهرباء. يصل الزبون إشعار بكل عملية.</div>`;
     const ewLine = !st.configured ? `<div class="fd warn" style="margin-top:6px;font-size:12px">eWeLink: لم يُضف EWELINK_APPID / EWELINK_SECRET بعد.</div>`
       : !st.linked ? `<div style="margin-top:8px"><b style="font-size:13px">Sonoff / eWeLink:</b> غير مربوط. <button class="or" onclick="ewLogin()">ربط حساب eWeLink لهذا النظام</button><div class="muted" style="font-size:11.5px">يفتح صفحة eWeLink: يدخل الزبون (أو أنت بحسابه) ويوافق.</div></div>`
       : `<div class="muted" style="font-size:12px;margin-top:6px">✅ eWeLink مربوط بهذا النظام (${esc(st.region || "")}) <button class="ghost" style="padding:2px 8px" onclick="ewUnlink()">فصل</button></div>`;
@@ -1046,11 +1046,15 @@ async function loadLoadsCard() {
         <select id="grR" style="width:auto"><option value="">المنطقة: تلقائي</option><option>Middle East</option><option>Europe</option></select>
         <button class="or" onclick="grLink(this)">ربط</button></div>
         <div class="muted" style="font-size:11.5px">تُجرّب المنصة الدخول أولاً، ولا تحفظ شيئاً إذا فشل. كلمة السر تُحفظ مشفّرة.</div></div>`;
-    const any = ewOk || grOk || sfLoads.length;
-    box.innerHTML = `<div class="card">${head}${grLine}${ewLine}${any ? `
+    const tuLine = !tu.configured ? `<div class="fd warn" style="margin-top:6px;font-size:12px">Smart Life: لم يُضف مشروع Tuya بعد (TUYA_ACCESS_ID و TUYA_ACCESS_SECRET).</div>`
+      : tu.linked ? `<div class="muted" style="font-size:12px;margin-top:4px">✅ Smart Life مربوط بهذا النظام <span class="ltr" style="font-size:10.5px">${esc(tu.uid)}</span> <button class="ghost" style="padding:2px 8px" onclick="tuUnlink()">فصل</button></div>`
+      : `<div style="margin-top:8px"><b style="font-size:13px">Smart Life (Tuya):</b> غير مربوط. <button class="or" onclick="tuAccounts()">اختيار حساب Smart Life لهذا النظام</button><span id="tuPick"></span>
+        <div class="muted" style="font-size:11.5px">الحساب يجب أن يكون مربوطاً بمشروع iCOOL على Tuya أولاً: iot.tuya.com ← المشروع ← Devices ← Link Tuya App Account ← Add App Account، ثم يمسح الزبون الـ QR من تطبيق Smart Life (أنا ← زر المسح أعلى الشاشة).</div></div>`;
+    const any = ewOk || grOk || tuOk || sfLoads.length;
+    box.innerHTML = `<div class="card">${head}${tuLine}${grLine}${ewLine}${any ? `
       <label style="font-size:13px;display:block;margin:8px 0 6px"><input type="checkbox" id="ldOn" ${fl.data?.loadsOn === false ? "" : "checked"}> التحكم التلقائي مفعّل لهذا النظام</label>
       <div class="tw"><table class="tou" id="ldTable"><thead><tr><th>الحمل</th><th>kW</th><th>أولوية</th><th>بطارية لا تكفي</th><th>افصل تحت %</th><th>على الفائض فقط</th><th></th></tr></thead><tbody></tbody></table></div>
-      <div class="row" style="margin-top:6px">${grOk ? `<button class="ghost" onclick="grLoadDevs()">+ مكيف Gree</button>` : ""}${ewOk ? ` <button class="ghost" onclick="ewLoadDevs()">+ جهاز Sonoff</button>` : ""}<span id="ewPick"></span></div>
+      <div class="row" style="margin-top:6px">${tuOk ? `<button class="ghost" onclick="tuLoadDevs()">+ جهاز Smart Life</button> ` : ""}${grOk ? `<button class="ghost" onclick="grLoadDevs()">+ مكيف Gree</button>` : ""}${ewOk ? ` <button class="ghost" onclick="ewLoadDevs()">+ جهاز Sonoff</button>` : ""}<span id="ewPick"></span></div>
       <div id="grState"></div>
       <button style="margin-top:8px" onclick="saveLoads()">حفظ الأحمال</button><div id="ldMsg" class="muted" style="font-size:12px;margin-top:4px"></div>` : ""}</div>`;
     renderLoads();
@@ -1058,7 +1062,7 @@ async function loadLoadsCard() {
 }
 function renderLoads() {
   const tb = $("ldTable")?.tBodies[0]; if (!tb) return;
-  tb.innerHTML = sfLoads.map((l, i) => `<tr><td>${l.kind === "gree" ? "❄️ " : ""}<input value="${esc(l.name)}" onchange="sfLoads[${i}].name=this.value" style="width:110px"><div class="muted ltr" style="font-size:10px">${l.kind === "gree" ? "Gree " : ""}${esc(l.id)}${l.outlet !== null && l.outlet !== undefined && l.outlet !== "" ? " #" + l.outlet : ""}</div></td>
+  tb.innerHTML = sfLoads.map((l, i) => `<tr><td>${l.kind === "gree" ? "❄️ " : l.kind === "tuya" ? "🏠 " : ""}<input value="${esc(l.name)}" onchange="sfLoads[${i}].name=this.value" style="width:110px"><div class="muted ltr" style="font-size:10px">${l.kind === "gree" ? "Gree " : l.kind === "tuya" ? "Smart Life " : ""}${esc(l.id)}${l.outlet !== null && l.outlet !== undefined && l.outlet !== "" ? " #" + l.outlet : ""}</div></td>
     <td><input type="number" step="0.1" value="${l.kw ?? 1}" onchange="sfLoads[${i}].kw=+this.value" style="width:56px"></td>
     <td><input type="number" value="${l.priority ?? i + 1}" onchange="sfLoads[${i}].priority=+this.value" style="width:44px"></td>
     <td><input type="checkbox" ${l.shedOnRuntime !== false ? "checked" : ""} onchange="sfLoads[${i}].shedOnRuntime=this.checked"></td>
@@ -1088,6 +1092,32 @@ function ewAdd() {
   const [id, outlet] = $("ewSel").value.split("|"); const d = ewDevs.find((x) => x.id === id);
   sfLoads.push({ kind: "ewelink", id, outlet: outlet === "" ? null : Number(outlet), name: d?.name || id, kw: 1, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
 }
+let tuDevs = null, tuAccts = null;
+async function tuAccounts() {
+  $("tuPick").textContent = " …";
+  try {
+    tuAccts = (await api(`tuya?id=${ldSid}&op=accounts`)).accounts;
+    const free = tuAccts.filter((a) => !a.system || a.system === ldSid);
+    if (!free.length) { $("tuPick").textContent = " لا يوجد حساب Smart Life جديد مربوط بمشروع Tuya. اربطه أولاً بالـ QR."; return; }
+    $("tuPick").innerHTML = ` <select id="tuSel" style="max-width:240px">${free.map((a) => `<option value="${esc(a.uid)}">${esc(a.name || a.uid)} — ${a.count} أجهزة${a.sample.length ? ": " + esc(a.sample.join("، ")) : ""}</option>`).join("")}</select> <button onclick="tuLink(this)">ربط</button>`;
+  } catch (e) { $("tuPick").textContent = ""; showErr(e.message); }
+}
+async function tuLink(btn) { btn.disabled = true; try { const r = await apiPost("tuya", { id: ldSid, op: "link", uid: $("tuSel").value }); alert(`✅ رُبط حساب Smart Life بهذا النظام (${r.devices} أجهزة)`); loadLoadsCard(); } catch (e) { btn.disabled = false; showErr(e.message); } }
+async function tuUnlink() { if (!confirm("فصل حساب Smart Life عن هذا النظام؟")) return; try { await apiPost("tuya", { id: ldSid, op: "unlink" }); loadLoadsCard(); } catch (e) { showErr(e.message); } }
+async function tuLoadDevs() {
+  $("ewPick").textContent = "…";
+  try {
+    tuDevs = (await api(`tuya?id=${ldSid}&op=devices`)).devices;
+    const opts = tuDevs.flatMap((d) => (d.channels.length ? d.channels : [{ code: "" }]).map((c) => [`${d.id}|${c.code}`, `${d.name}${d.channels.length > 1 ? " — " + c.code : ""}${d.online ? "" : " (غير متصل)"}`]));
+    if (!opts.length) { $("ewPick").textContent = " لا توجد أجهزة على هذا الحساب"; return; }
+    $("ewPick").innerHTML = `<select id="tuSel2" style="max-width:220px">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select> <button onclick="tuAdd()">أضف</button>`;
+  } catch (e) { $("ewPick").textContent = ""; showErr(e.message); }
+}
+function tuAdd() {
+  const [id, code] = $("tuSel2").value.split("|"), d = tuDevs.find((x) => x.id === id);
+  if (sfLoads.some((l) => l.kind === "tuya" && l.id === id && (l.outlet || "") === code)) return;
+  sfLoads.push({ kind: "tuya", id, outlet: code || null, name: d?.name || id, kw: 1, priority: sfLoads.length + 1, shedOnRuntime: true, shedBelowSoc: null, solarOnly: false }); renderLoads();
+}
 async function grLoadDevs() {
   $("ewPick").textContent = "…";
   try {
@@ -1104,7 +1134,7 @@ function grAdd() {
 async function ldToggle(i, on) {
   const l = sfLoads[i];
   $("ldMsg").textContent = `${on ? "تشغيل" : "فصل"} ${l.name}…`;
-  try { if (l.kind === "gree") await apiPost("gree", { id: ldSid, mac: l.id, on }); else await apiPost("ewelink", { id: ldSid, dev: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { $("ldMsg").textContent = ""; showErr(e.message); }
+  try { if (l.kind === "gree") await apiPost("gree", { id: ldSid, mac: l.id, on }); else if (l.kind === "tuya") await apiPost("tuya", { id: ldSid, dev: l.id, code: l.outlet, on }); else await apiPost("ewelink", { id: ldSid, dev: l.id, outlet: l.outlet, on }); $("ldMsg").textContent = `${on ? "شُغّل" : "فُصل"} ${l.name} ✓`; } catch (e) { $("ldMsg").textContent = ""; showErr(e.message); }
 }
 async function grRead(i) {
   const l = sfLoads[i], box = $("grState"); box.innerHTML = `<div class="muted" style="font-size:12px;margin-top:6px">قراءة ${esc(l.name)}…</div>`;

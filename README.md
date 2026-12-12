@@ -17,6 +17,12 @@ DEYE_APP_ID, DEYE_APP_SECRET, DEYE_EMAIL, DEYE_PASSWORD, DEYE_COMPANY_ID, DEYE_B
 ACCESS_CODE, STATION_TZ, SUPABASE_URL, SUPABASE_KEY, DB_SECRET, CRON_SECRET, TELEGRAM_TOKEN (اختياري)
 OWNER_STATION (نظام AMN Solar = 61121121): له حساب Gree+ من GREE_USER / GREE_PASS / GREE_REGION وربط eWeLink القديم
 
+## Smart Life (Tuya)
+مشروع واحد لـ iCOOL على iot.tuya.com (Smart Home PaaS، مركز البيانات Central Europe عادةً) ومتغيرات:
+TUYA_ACCESS_ID, TUYA_ACCESS_SECRET, TUYA_REGION (eu افتراضياً). حساب Smart Life لكل زبون يُربط بالمشروع
+(Devices ← Link Tuya App Account ← Add App Account ← يمسح الزبون الـ QR من التطبيق)، ثم في صفحة النظام:
+«اختيار حساب Smart Life لهذا النظام». المنصة لا ترى إلا أجهزة الحساب المربوط بالنظام. الواجهة `/api/tuya?id=&op=status|accounts|devices`.
+
 ## مكيفات Gree (سحابة Gree+)
 بدون أي جهاز عند الزبون. لكل نظام حساباته: حساب Gree+ الخاص بالزبون (يُدخل من صفحة النظام، كلمة السر مشفّرة
 في Supabase) وربط eWeLink خاص به (OAuth). المنصة تتحكم بالمكيفات عبر خادم MQTT الخاص بـ Gree، أو عبر بوابة
