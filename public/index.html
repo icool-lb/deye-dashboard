@@ -1218,6 +1218,18 @@ function renderHome() {
     </svg><div style="font-size:13px;font-weight:700">${esc(t.name)}</div>
     <div class="muted" style="font-size:11.5px">${t.error ? "⚠️ " + esc(t.error) : t.filling ? "💧 يعبّي الآن" : "⏸ الضخ متوقف"}${t.online === false ? " · غير متصل" : ""}</div></div>`;
   };
+  const heaterSvg = (h) => {
+    const t = h.tempC, lo = 15, hi = 80, H = 110, frac = t === null ? 0 : Math.max(0, Math.min(1, (t - lo) / (hi - lo)));
+    const col = t === null ? "#ccd" : t >= 55 ? "#e8574a" : t >= 40 ? "#f2a93b" : "#7cb8e8";
+    return `<div class="hm-tank"><svg viewBox="0 0 90 130" width="90" height="130">
+      <rect x="10" y="10" width="70" height="${H}" rx="35" fill="#f4f7fa" stroke="#9aaabb" stroke-width="1.5"/>
+      <clipPath id="hc-${h.id}"><rect x="10" y="10" width="70" height="${H}" rx="35"/></clipPath>
+      <rect x="10" y="${10 + H * (1 - frac)}" width="70" height="${H * frac}" fill="${col}" opacity=".85" clip-path="url(#hc-${h.id})"/>
+      <text x="45" y="72" text-anchor="middle" font-size="20" font-weight="800" fill="#14222f" stroke="#fff" stroke-width="4" paint-order="stroke">${t === null ? "—" : t.toFixed(1) + "°"}</text>
+    </svg><div style="font-size:13px;font-weight:700">${esc(h.name)}</div>
+    <div class="muted" style="font-size:11.5px">${h.error ? "⚠️ " + esc(h.error) : `${t !== null && t < 40 ? "🥶 فاترة · " : t !== null && t >= 55 ? "♨️ ساخنة · " : ""}السخان الكهربائي ${h.on ? "🔥 شغّال" : "مطفأ"}${h.online === false ? " · غير متصل" : ""}`}</div>
+    ${h.error ? "" : `<button class="hm-ch${h.on ? " on" : ""}" style="margin-top:4px" onclick="homeHeater('${h.dev}',${!h.on})">${h.on ? "⏸ إطفاء السخان" : "🔥 تشغيل السخان"}</button>`}</div>`;
+  };
   const roomSvg = (r) => {
     const sen = r.sensor ? d.sensors[r.sensor] : null, ac = r.ac ? d.acs[r.ac] : null;
     const temp = sen?.tempC ?? (ac && !ac.error ? ac.roomC : null);
@@ -1239,6 +1251,7 @@ function renderHome() {
       <div class="row"><span class="muted" style="font-size:12px">آخر قراءة ${when}</span><button class="ghost" style="padding:4px 10px" onclick="loadHome()">↻</button></div></div>
       <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div></div>
     ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
+    ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div></div>` : ""}
     <div class="hm-floors">${floors}</div>
     <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
     <div id="homePanel"></div>
@@ -1272,6 +1285,10 @@ async function homeLight(dev, outlet, on) {
     if (L.channels) L.channels.find((c) => c.outlet === outlet).on = on; else L.on = on;
     renderHome();
   } catch (e) { $("homeMsg").textContent = ""; showErr(e.message); }
+}
+async function homeHeater(dev, on) {
+  if (!confirm(on ? "تشغيل السخان الكهربائي للقنينة؟" : "إطفاء السخان الكهربائي للقنينة؟")) return;
+  try { await apiPost("ewelink", { id: homeSid, dev, outlet: null, on }); const h = homeData.heaters.find((x) => x.dev === dev); if (h) h.on = on; renderHome(); } catch (e) { showErr(e.message); }
 }
 async function homeAc(mac, on) {
   $("homeMsg").textContent = on ? "تشغيل المكيف…" : "إطفاء المكيف…";
