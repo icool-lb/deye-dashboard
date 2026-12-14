@@ -19,6 +19,17 @@ header .t{flex:1;line-height:1.2;min-width:0}
 header .t b{display:block;font-size:15px;color:var(--blue)}
 header .t span{font-size:11px;color:var(--orange);font-weight:700;letter-spacing:.5px}
 main{max-width:1100px;margin:0 auto;padding:12px}
+.hm-floors{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.hm-floor svg,.hm-tank svg{direction:ltr;unicode-bidi:isolate}
+.hm-floor svg{width:100%;height:auto;display:block}
+.hm-room{cursor:pointer}
+.hm-room:hover rect.r,.hm-room.sel rect.r{stroke:var(--orange);stroke-width:4}
+.hm-tanks{display:flex;gap:10px;justify-content:space-around;flex-wrap:wrap}
+.hm-tank{text-align:center;min-width:90px}
+.hm-legend{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.hm-legend i{display:inline-block;width:22px;height:10px;border-radius:3px}
+.hm-ch{display:inline-flex;align-items:center;gap:4px;margin:3px 4px 3px 0;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px}
+.hm-ch.on{background:#fff6d6;border-color:#f0c419}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 h2{margin:0 0 10px;font-size:17px;color:var(--blue)}
 h3{margin:0 0 8px;font-size:15px}
@@ -169,6 +180,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
       <button data-t="day" onclick="tab('day')">منحنى اليوم</button>
       <button data-t="eval" onclick="tab('eval')">تقييم الأداء</button>
       <button data-t="health" onclick="tab('health')">صحة الألواح</button>
+      <button data-t="home" onclick="tab('home')">🏠 المنزل</button>
       <button data-t="settings" onclick="tab('settings')">⚙️ الإعدادات</button>
       <button data-t="file" onclick="tab('file')">📁 ملف النظام</button>
       <button data-t="devices" onclick="tab('devices')">الأجهزة</button>
@@ -226,6 +238,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
         <div class="muted" style="font-size:12px;margin-top:4px">يدخل في التقرير: تفاصيل النظام والأرقام التسلسلية والبرامج تلقائياً + بنود التشخيص المعلّمة أعلاه. يفتح بصفحة جديدة: اضغط PDF / Print.</div></div>
     </div>
     <div id="t-health" class="hide"><div id="healthBody"></div></div>
+    <div id="t-home" class="hide"><div id="homeBody"></div></div>
     <div id="t-settings" class="hide"><div id="setBody"></div></div>
     <div id="t-file" class="hide"><div id="fileBody"></div></div>
     <div id="t-report" class="hide"><div class="card"><h3>التقرير الشهري للزبون</h3><div class="row"><input type="month" id="repMonth" style="flex:1"><input type="number" id="repPrice" value="0.30" step="0.01" style="width:110px" title="سعر الكيلوواط $"><button onclick="openReport()">فتح التقرير</button></div><div class="muted" style="margin-top:6px">التقرير يفتح بصفحة جديدة: اضغط "حفظ PDF / طباعة" ثم شاركه على الواتساب. السعر = كلفة الكيلوواط من المولد/الشبكة لحساب التوفير.</div></div></div>
@@ -313,8 +326,8 @@ function openStation(id) {
 }
 function tab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["peaks", "live", "day", "devices", "eval", "report", "health", "settings", "file", "doctor", "reports", "wx"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
-  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports, wx: loadWx })[t]();
+  ["peaks", "live", "day", "devices", "eval", "report", "health", "home", "settings", "file", "doctor", "reports", "wx"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
+  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, home: loadHome, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports, wx: loadWx })[t]();
 }
 document.querySelectorAll("#ranges button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
@@ -1155,6 +1168,115 @@ async function saveLoads() {
   try { const data = { ...(sfile?.data || {}), loads: sfLoads, loadsOn: $("ldOn").checked }; await apiPost("sfile", { station_id: stId(cur), data }); sfile.data = data; $("ldMsg").textContent = "تم الحفظ ✓ — يعمل التحكم كل 5 دقائق"; } catch (e) { showErr(e.message); }
 }
 if (/ewelink=ok/.test(location.search)) setTimeout(() => alert("✅ تم ربط حساب eWeLink بهذا النظام"), 800);
+
+// ---------- home map (tanks, room climate, ACs, lights) ----------
+let homeData = null, homeSel = null, homeTimer = null, homeSid = null;
+const HM_MODE = { auto: "أوتو", cool: "تبريد", dry: "تجفيف", fan: "مروحة", heat: "تدفئة" };
+function hmColor(t) {
+  if (t === null || t === undefined) return "#e9eef3";
+  const stops = [[14, [59, 130, 246]], [18, [125, 196, 247]], [21, [110, 205, 140]], [24, [120, 200, 110]], [26, [247, 184, 75]], [29, [235, 87, 60]]];
+  if (t <= stops[0][0]) return `rgb(${stops[0][1]})`;
+  for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) {
+    const [t0, c0] = stops[i - 1], [t1, c1] = stops[i], k = (t - t0) / (t1 - t0);
+    return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k))})`;
+  }
+  return `rgb(${stops[stops.length - 1][1]})`;
+}
+async function loadHome() {
+  const sid = String(stId(cur));
+  if (homeSid !== sid) { homeSel = null; homeData = null; }
+  homeSid = sid;
+  clearInterval(homeTimer);
+  if (!homeData) $("homeBody").innerHTML = '<div class="card loading">قراءة الخزانات والحساسات والمكيفات… (حتى 20 ثانية)</div>';
+  try {
+    const r = await api(`home?id=${sid}`);
+    if (homeSid !== sid) return;
+    homeData = r; renderHome();
+    homeTimer = setInterval(() => { if (!$("t-home").classList.contains("hide") && homeSid === String(stId(cur))) loadHome(); else clearInterval(homeTimer); }, 60000);
+  } catch (e) { $("homeBody").innerHTML = `<div class="card fd warn">${esc(e.message)}</div>`; }
+}
+function hmLightsOn(r) {
+  let on = 0, all = 0;
+  for (const [, id] of r.lights || []) { const L = homeData.lights[id]; if (!L) continue; if (L.channels) { all += L.channels.length; on += L.channels.filter((c) => c.on).length; } else { all++; if (L.on) on++; } }
+  return [on, all];
+}
+function renderHome() {
+  const d = homeData;
+  if (!d.map) { $("homeBody").innerHTML = `<div class="card"><h3>🏠 خريطة المنزل</h3><div class="muted">لا توجد خريطة لهذا النظام بعد. أرسل مخطط الطوابق ليُرسم.</div></div>`; return; }
+  const S = 40;
+  const tankSvg = (t) => {
+    const lv = t.level, h = 110, w = 70, fillH = lv === null ? 0 : (h - 10) * lv / 100;
+    const col = lv === null ? "#ccd" : lv <= 25 ? "#e8574a" : lv <= 50 ? "#f2a93b" : "#2f8fdd";
+    return `<div class="hm-tank"><svg viewBox="0 0 ${w + 10} ${h + 20}" width="90" height="${(h + 20) * 90 / (w + 10)}">
+      <defs><clipPath id="tc-${t.id}"><rect x="5" y="10" width="${w}" height="${h - 10}" rx="10"/></clipPath></defs>
+      <ellipse cx="${w / 2 + 5}" cy="10" rx="${w / 2}" ry="7" fill="#dfe7ef" stroke="#9aaabb"/>
+      <rect x="5" y="10" width="${w}" height="${h - 10}" rx="10" fill="#f4f7fa" stroke="#9aaabb" stroke-width="1.5"/>
+      <g clip-path="url(#tc-${t.id})"><rect x="5" y="${h - fillH}" width="${w}" height="${fillH}" fill="${col}" opacity=".85"/>
+      ${fillH > 4 ? `<path d="M5 ${h - fillH} q ${w / 4} -5 ${w / 2} 0 t ${w / 2} 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>` : ""}</g>
+      ${[25, 50, 75].map((p) => `<line x1="5" x2="14" y1="${h - (h - 10) * p / 100}" y2="${h - (h - 10) * p / 100}" stroke="#7a8a9a"/>`).join("")}
+      <text x="${w / 2 + 5}" y="${h / 2 + 12}" text-anchor="middle" font-size="20" font-weight="800" fill="#14222f" stroke="#fff" stroke-width="4" paint-order="stroke">${lv === null ? "—" : lv + "%"}</text>
+    </svg><div style="font-size:13px;font-weight:700">${esc(t.name)}</div>
+    <div class="muted" style="font-size:11.5px">${t.error ? "⚠️ " + esc(t.error) : t.filling ? "💧 يعبّي الآن" : "⏸ الضخ متوقف"}${t.online === false ? " · غير متصل" : ""}</div></div>`;
+  };
+  const roomSvg = (r) => {
+    const sen = r.sensor ? d.sensors[r.sensor] : null, ac = r.ac ? d.acs[r.ac] : null;
+    const temp = sen?.tempC ?? (ac && !ac.error ? ac.roomC : null);
+    const [lon, lall] = hmLightsOn(r);
+    const x = r.x * S, y = r.y * S, w = r.w * S, h = r.h * S, cx = x + w / 2;
+    return `<g class="hm-room${homeSel === r.id ? " sel" : ""}" onclick="homePick('${r.id}')">
+      <rect class="r" x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="10" fill="${hmColor(temp)}" fill-opacity=".55" stroke="#56687a" stroke-width="2"/>
+      <text x="${cx}" y="${y + 30}" text-anchor="middle" font-size="19" font-weight="700" fill="#14222f">${esc(r.name)}</text>
+      <text x="${cx}" y="${y + h / 2 + 14}" text-anchor="middle" font-size="40" font-weight="800" fill="#14222f">${temp === null ? "—" : temp.toFixed(1) + "°"}</text>
+      ${sen?.hum !== null && sen?.hum !== undefined ? `<text x="${cx}" y="${y + h / 2 + 42}" text-anchor="middle" font-size="17" fill="#33485c">💧 ${Math.round(sen.hum)}%</text>` : ""}
+      ${ac ? `<text x="${x + 14}" y="${y + h - 14}" text-anchor="start" font-size="17" font-weight="700" fill="${ac.error ? "#c0392b" : ac.on ? "#1a9b5c" : "#56687a"}">❄ <tspan>${ac.error ? "لا رد" : ac.on ? `${HM_MODE[ac.mode] || ""} ${ac.setC ?? ""}°` : "مطفأ"}</tspan></text>` : ""}
+      ${lall ? `<text x="${x + w - 14}" y="${y + h - 14}" text-anchor="end" font-size="17" font-weight="700" fill="${lon ? "#b8860b" : "#56687a"}">💡 ${lon}/${lall}</text>` : ""}
+    </g>`;
+  };
+  const floors = d.map.floors.map((f) => `<div class="card hm-floor"><h3>${esc(f.name)}</h3>
+    <svg viewBox="0 0 ${f.w * S} ${f.h * S}" role="img" aria-label="${esc(f.name)}">${f.rooms.map(roomSvg).join("")}</svg></div>`).join("");
+  const when = new Date(d.at).toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
+  $("homeBody").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🏠 ${esc(d.map.name || "المنزل")}</h3>
+      <div class="row"><span class="muted" style="font-size:12px">آخر قراءة ${when}</span><button class="ghost" style="padding:4px 10px" onclick="loadHome()">↻</button></div></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div></div>
+    ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
+    <div class="hm-floors">${floors}</div>
+    <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
+    <div id="homePanel"></div>
+    ${d.errors?.length ? `<div class="fd warn" style="font-size:12px">${d.errors.map(esc).join("<br>")}</div>` : ""}`;
+  renderHomePanel();
+}
+function homePick(id) { homeSel = homeSel === id ? null : id; renderHome(); if (homeSel) setTimeout(() => $("homePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); }
+function renderHomePanel() {
+  const box = $("homePanel"); if (!box) return;
+  const r = homeData.map.floors.flatMap((f) => f.rooms).find((x) => x.id === homeSel);
+  if (!r) { box.innerHTML = ""; return; }
+  const sen = r.sensor ? homeData.sensors[r.sensor] : null, ac = r.ac ? homeData.acs[r.ac] : null;
+  const lights = (r.lights || []).map(([, id]) => {
+    const L = homeData.lights[id]; if (!L) return "";
+    const chs = L.channels ? L.channels.map((c) => `<button class="hm-ch${c.on ? " on" : ""}" onclick="homeLight('${id}',${c.outlet},${!c.on})">${c.on ? "💡" : "⚫"} خط ${c.outlet + 1}</button>`).join("")
+      : `<button class="hm-ch${L.on ? " on" : ""}" onclick="homeLight('${id}',null,${!L.on})">${L.on ? "💡 مضاء" : "⚫ مطفأ"}</button>`;
+    return `<div style="margin:6px 0"><b style="font-size:13px">${esc(L.name)}</b>${L.online ? "" : ` <span class="muted" style="font-size:11px">(قد لا يستجيب)</span>`}<div>${chs}</div></div>`;
+  }).join("");
+  box.innerHTML = `<div class="card"><h3>${esc(r.name)}</h3>
+    ${sen ? `<div style="font-size:14px">🌡 ${sen.tempC ?? "—"}°C · 💧 ${sen.hum ?? "—"}%${sen.battery !== null ? ` · 🔋 حساس ${sen.battery}%` : ""}${sen.battery !== null && sen.battery < 25 ? ` <span style="color:var(--bad)">(بدّل البطارية)</span>` : ""}</div>` : ""}
+    ${ac ? `<div style="margin-top:8px;font-size:14px">❄️ المكيف: ${ac.error ? esc(ac.error) : `${ac.on ? "🟢 شغّال" : "⚪ مطفأ"} — ${HM_MODE[ac.mode] || "—"} — الضبط ${ac.setC ?? "—"}° — حساس المكيف ${ac.roomC ?? "—"}°`}
+      ${ac.error ? "" : `<div style="margin-top:4px"><button class="ghost" onclick="homeAc('${r.ac}',${!ac.on})">${ac.on ? "⏸ إطفاء" : "▶ تشغيل"}</button></div>`}</div>` : ""}
+    ${lights ? `<div style="margin-top:8px"><b>💡 الإنارة</b>${lights}</div>` : ""}
+    <div id="homeMsg" class="muted" style="font-size:12px;margin-top:4px"></div></div>`;
+}
+async function homeLight(dev, outlet, on) {
+  $("homeMsg").textContent = "…";
+  try {
+    await apiPost("ewelink", { id: homeSid, dev, outlet, on });
+    const L = homeData.lights[dev];
+    if (L.channels) L.channels.find((c) => c.outlet === outlet).on = on; else L.on = on;
+    renderHome();
+  } catch (e) { $("homeMsg").textContent = ""; showErr(e.message); }
+}
+async function homeAc(mac, on) {
+  $("homeMsg").textContent = on ? "تشغيل المكيف…" : "إطفاء المكيف…";
+  try { await apiPost("gree", { id: homeSid, mac, on }); homeData.acs[mac].on = on; renderHome(); } catch (e) { $("homeMsg").textContent = ""; showErr(e.message); }
+}
 
 // ---------------- demo data (open with ?demo) ----------------
 function demoApi(path) {
