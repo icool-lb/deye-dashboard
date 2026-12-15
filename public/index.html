@@ -37,7 +37,18 @@ main{max-width:1100px;margin:0 auto;padding:12px}
 .hm-legend i{display:inline-block;width:22px;height:10px;border-radius:3px}
 .hm-ch{display:inline-flex;align-items:center;gap:4px;margin:3px 4px 3px 0;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px}
 .hm-ch.on{background:#fff6d6;border-color:#f0c419}
-.hm-acs{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.hm-acs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.hm-ac2{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:10px;background:linear-gradient(180deg,#f7fafd,#eef3f8)}
+.hm-ac2 .unit{flex:1;min-width:0;text-align:center}
+.hm-ac2 .unit svg,.hm-ac2 .rem svg{width:100%;height:auto;display:block;direction:ltr}
+.hm-ac2 .rem{width:132px;flex:0 0 132px}
+.hm-rb{cursor:pointer}
+.hm-rb:active rect,.hm-rb:active circle,.hm-rb:active ellipse{filter:brightness(.88)}
+.hm-air path{stroke-dasharray:6 7;animation:hmAir 1.1s linear infinite}
+@keyframes hmAir{to{stroke-dashoffset:-26}}
+.hm-vane-sw{animation:hmVane 2.4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes hmVane{from{transform:translateY(-3px) scaleY(.7)}to{transform:translateY(6px) scaleY(1.25)}}
+.hm-busy{opacity:.55;pointer-events:none}
 .hm-ac{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fbfdff}
 .hm-ac.on{border-color:#1a9b5c;background:#f1fbf5}
 .hm-ac .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -1330,22 +1341,86 @@ async function hmLoadLive(sid) {
 const HM_MODES = [["cool", "❄️ تبريد"], ["heat", "☀️ تدفئة"], ["dry", "💧 تجفيف"], ["fan", "🌀 مروحة"], ["auto", "أوتو"]];
 const HM_FANS = [[0, "أوتو"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]];
 let hmBusy = {}, hmTempTimer = {};
+const HM_MODE_COL = { cool: "#1e88e5", heat: "#f1471e", dry: "#13a89e", fan: "#7a8a9a", auto: "#7b5ce1" };
+const HM_MODE_CYCLE = ["auto", "cool", "dry", "fan", "heat"];
+function hmModeIcon(m, x, y, col) { // small line icons drawn like the remote's LCD
+  const g = (inner) => `<g transform="translate(${x},${y})" stroke="${col}" fill="none" stroke-width="1.6" stroke-linecap="round">${inner}</g>`;
+  if (m === "auto") return g(`<path d="M0 6 L5 -4 L10 6 Z"/>`);
+  if (m === "cool") return g(`<path d="M5 -5 V7 M-0.5 -2 L10.5 4 M-0.5 4 L10.5 -2"/>`);
+  if (m === "dry") return g(`<path d="M5 -5 C2 0 2 3 5 4 C8 3 8 0 5 -5 Z" fill="${col}"/><circle cx="0.5" cy="5" r="1.4" fill="${col}"/><circle cx="9.5" cy="5" r="1.4" fill="${col}"/>`);
+  if (m === "fan") return g(`<circle cx="5" cy="1" r="1.4" fill="${col}"/><path d="M5 1 C2 -5 8 -6 6 -1 M5 1 C11 0 10 6 5 3 M5 1 C1 5 -2 0 3 0"/>`);
+  return g(`<circle cx="5" cy="1" r="2.8"/><path d="M5 -6 V-4 M5 6 V8 M-2 1 H0 M10 1 H12 M0 -4 L1.4 -2.6 M8.6 4.6 L10 6 M0 6 L1.4 4.6 M8.6 -2.6 L10 -4"/>`);
+}
+function hmUnitSvg(a) {
+  const on = !!a.on, col = HM_MODE_COL[a.mode] || "#7a8a9a";
+  const air = on ? `<g class="hm-air" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" opacity=".75">
+      <path d="M70 112 q 12 14 0 28 q -12 14 0 28"/><path d="M150 112 q 12 14 0 28 q -12 14 0 28"/><path d="M230 112 q 12 14 0 28 q -12 14 0 28"/></g>` : "";
+  return `<svg viewBox="0 0 300 175" role="img" aria-label="وحدة داخلية">
+    <defs><linearGradient id="hmBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".75" stop-color="#f1f3f5"/><stop offset="1" stop-color="#dfe3e8"/></linearGradient></defs>
+    <rect x="8" y="8" width="284" height="96" rx="16" fill="url(#hmBody)" stroke="#c9d0d8" stroke-width="1.5"/>
+    <rect x="18" y="14" width="264" height="4" rx="2" fill="#e6eaee"/>
+    <rect x="8" y="78" width="284" height="2" fill="#e3e7eb"/>
+    <path d="M30 92 H270" stroke="#cfd5dc" stroke-width="1.2"/>
+    <g class="${on && a.swingV ? "hm-vane-sw" : ""}"><rect x="34" y="96" width="232" height="9" rx="4.5" fill="${on ? "#e9edf1" : "#f4f6f8"}" stroke="#bcc4cd" stroke-width="1.2" transform="${on ? "" : "translate(0,-3)"}"/></g>
+    <circle cx="150" cy="56" r="2.2" fill="${on ? col : "#c4ccd4"}"/>
+    ${on ? `<text x="150" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="${col}" font-family="monospace">${a.setC ?? ""}°</text>` : ""}
+    ${air}
+  </svg>`;
+}
+function hmRemoteSvg(a, mac) {
+  const on = !!a.on, lcdFg = on ? "#1d2b36" : "#9aa7b2", col = HM_MODE_COL[a.mode] || "#1d2b36";
+  const btn = (id, x, y, w, h, label, act, rx = 7, fs = 8.5, extra = "") => `<g class="hm-rb" onclick="hmRemote('${mac}','${id}')"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${act ? "#dbeafe" : "#e9edf1"}" stroke="${act ? "#1e88e5" : "#aeb8c2"}" stroke-width="1"/>${extra}<text x="${x + w / 2}" y="${y + h / 2 + fs / 2.8}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#2b3742">${label}</text></g>`;
+  const bars = [1, 2, 3, 4, 5].map((i) => `<rect x="${40 + i * 6}" y="${36 - i * 1.4}" width="4" height="${4 + i * 1.4}" fill="${on && (a.fan === 0 || i <= (a.fan || 0)) ? lcdFg : "#c7d0d8"}"/>`).join("");
+  const modes = HM_MODE_CYCLE.map((m, i) => hmModeIcon(m, 26, 50 + i * 14, on && a.mode === m ? col : "#c2cbd3")).join("");
+  const flags = [["TURBO", a.turbo], ["SLEEP", a.sleep], ["LIGHT", a.light], ["QUIET", a.quiet], ["X-FAN", a.xfan], ["HEALTH", a.health]].filter(([, v]) => v).map(([t]) => t).join(" ");
+  return `<svg viewBox="0 0 140 300" role="img" aria-label="ريموت المكيف">
+    <defs><linearGradient id="hmRem" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f2f4f6"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#eceff2"/></linearGradient></defs>
+    <rect x="6" y="4" width="128" height="292" rx="34" fill="url(#hmRem)" stroke="#b9c2cb" stroke-width="1.5"/>
+    <rect x="18" y="18" width="104" height="104" rx="9" fill="${on ? "#dfe8d6" : "#e3e7ea"}" stroke="#8b979f" stroke-width="1.2"/>
+    ${modes}
+    <text x="46" y="28" font-size="6.5" font-weight="700" fill="${on ? lcdFg : "#c2cbd3"}">FAN ${a.fan === 0 ? "AUTO" : ""}</text>${bars}
+    <text x="108" y="30" text-anchor="end" font-size="6.5" font-weight="700" fill="${on ? lcdFg : "#c2cbd3"}">${a.swingV ? "↕" : ""}${a.swingH ? " ↔" : ""}</text>
+    <text x="80" y="86" text-anchor="middle" font-size="36" font-weight="800" fill="${lcdFg}" font-family="monospace" letter-spacing="-2">${on ? (a.setC ?? "--") : "--"}</text>
+    <text x="112" y="66" text-anchor="end" font-size="9" font-weight="700" fill="${lcdFg}">°C</text>
+    <text x="80" y="104" text-anchor="middle" font-size="6" font-weight="700" fill="${lcdFg}">${on ? flags : "OFF"}</text>
+    <text x="80" y="116" text-anchor="middle" font-size="6.5" fill="${lcdFg}">${hmBusy[mac] ? "⏳ SENDING…" : on ? HM_MODE[a.mode] || "" : ""}</text>
+    ${btn("power", 30, 130, 80, 18, "ON/OFF", on, 9, 9)}
+    <g class="hm-rb" onclick="hmRemote('${mac}','up')"><path d="M45 168 Q70 152 95 168 L86 176 Q70 166 54 176 Z" fill="#e9edf1" stroke="#aeb8c2"/><text x="70" y="171" text-anchor="middle" font-size="9" fill="#2b3742">▲</text></g>
+    <g class="hm-rb" onclick="hmRemote('${mac}','down')"><path d="M45 216 Q70 232 95 216 L86 208 Q70 218 54 208 Z" fill="#e9edf1" stroke="#aeb8c2"/><text x="70" y="221" text-anchor="middle" font-size="9" fill="#2b3742">▼</text></g>
+    <g class="hm-rb" onclick="hmRemote('${mac}','turbo')"><path d="M42 172 Q30 192 42 212 L51 204 Q44 192 51 180 Z" fill="${a.turbo ? "#dbeafe" : "#e9edf1"}" stroke="${a.turbo ? "#1e88e5" : "#aeb8c2"}"/><text x="40" y="195" text-anchor="middle" font-size="5.5" font-weight="700" fill="#2b3742" transform="rotate(-90 40 192)">TURBO</text></g>
+    <g class="hm-rb" onclick="hmRemote('${mac}','fan')"><path d="M98 172 Q110 192 98 212 L89 204 Q96 192 89 180 Z" fill="#e9edf1" stroke="#aeb8c2"/><text x="100" y="195" text-anchor="middle" font-size="6" font-weight="700" fill="#2b3742" transform="rotate(90 100 192)">FAN</text></g>
+    <g class="hm-rb" onclick="hmRemote('${mac}','mode')"><circle cx="70" cy="192" r="15" fill="#e9edf1" stroke="#aeb8c2"/><text x="70" y="195" text-anchor="middle" font-size="7.5" font-weight="800" fill="#2b3742">MODE</text></g>
+    ${btn("swingV", 22, 236, 46, 14, "↕ SWING", a.swingV, 7, 7.5)}${btn("swingH", 72, 236, 46, 14, "↔ SWING", a.swingH, 7, 7.5)}
+    ${btn("sleep", 22, 254, 30, 13, "SLEEP", a.sleep, 6, 6.5)}${btn("light", 55, 254, 30, 13, "LIGHT", a.light, 6, 6.5)}${btn("quiet", 88, 254, 30, 13, "QUIET", a.quiet, 6, 6.5)}
+    ${btn("xfan", 30, 271, 38, 13, "X-FAN", a.xfan, 6, 6.5)}${btn("health", 72, 271, 38, 13, "HEALTH", a.health, 6, 6.5)}
+  </svg>`;
+}
+function hmRemote(mac, key) {
+  const a = homeData.acs[mac]; if (!a || a.error || hmBusy[mac]) return;
+  const nextOf = (arr, v) => arr[(arr.indexOf(v) + 1) % arr.length];
+  if (key === "power") return hmAc(mac, { on: !a.on });
+  if (key === "up") return hmTemp(mac, 1);
+  if (key === "down") return hmTemp(mac, -1);
+  if (key === "mode") return hmAc(mac, { mode: nextOf(HM_MODE_CYCLE, a.mode) });
+  if (key === "fan") return hmAc(mac, { fan: nextOf([0, 1, 2, 3, 4, 5], a.fan ?? 0) });
+  const map = { turbo: "turbo", swingV: "swingV", swingH: "swingH", sleep: "sleep", light: "light", quiet: "quiet", xfan: "xfan", health: "health" };
+  if (map[key]) return hmAc(mac, { [map[key]]: !a[map[key]] });
+}
 function hmAcsHtml() {
   const rooms = homeData.map.floors.flatMap((f) => f.rooms).filter((r) => r.ac);
   if (!rooms.length) return "";
   return `<div class="card"><h3>❄️ المكيفات</h3><div class="hm-acs">${rooms.map((r) => {
-    const a = homeData.acs[r.ac] || { error: "لا قراءة" }, sen = r.sensor ? homeData.sensors[r.sensor] : null, busy = hmBusy[r.ac];
-    if (a.error) return `<div class="hm-ac"><div class="top"><b>${esc(r.name)}</b><span class="muted" style="font-size:12px">⚠️ ${esc(a.error)}</span></div></div>`;
-    const dis = busy ? "disabled" : "";
-    return `<div class="hm-ac${a.on ? " on" : ""}" id="ac-${r.ac}">
-      <div class="top"><div><b style="font-size:15px">${esc(r.name)}</b>
-        <div class="muted" style="font-size:12px">${a.on ? `🟢 شغّال — ${HM_MODE[a.mode] || ""}` : "⚪ مطفأ"}${(() => { const [t, src] = hmRoomTemp(r); return t === null ? "" : ` · الغرفة ${Number(t).toFixed(1)}°${src === "ac" ? " (حساس المكيف)" : src === "stale" ? " (قديمة)" : ""}`; })()}${busy ? " · ⏳ يرسل…" : ""}</div></div>
-        <button class="pw" ${dis} onclick="hmAc('${r.ac}',{on:${!a.on}})" aria-label="تشغيل/إطفاء">⏻</button></div>
-      <div class="tmp"><button ${dis} onclick="hmTemp('${r.ac}',-1)">−</button><b>${a.setC ?? "—"}°</b><button ${dis} onclick="hmTemp('${r.ac}',1)">+</button></div>
-      <div class="seg">${HM_MODES.map(([k, t]) => `<button class="${a.mode === k ? "sel" : ""}" ${dis} onclick="hmAc('${r.ac}',{mode:'${k}'})">${t}</button>`).join("")}</div>
-      <div class="muted" style="font-size:12px;margin-top:8px">🌀 سرعة المروحة</div><div class="seg" style="margin-top:3px">${HM_FANS.map(([k, t]) => `<button class="${a.fan === k ? "sel" : ""}" ${dis} onclick="hmAc('${r.ac}',{fan:${k}})">${t}</button>`).join("")}</div>
+    const a = homeData.acs[r.ac] || { error: "لا قراءة" }, busy = hmBusy[r.ac];
+    if (a.error) return `<div class="hm-ac2"><div class="unit">${hmUnitSvg({})}<b>${esc(r.name)}</b><div class="muted" style="font-size:12px">⚠️ ${esc(a.error)}</div></div></div>`;
+    const [t, src] = hmRoomTemp(r);
+    return `<div class="hm-ac2${busy ? " hm-busy" : ""}" id="ac-${r.ac}">
+      <div class="unit">${hmUnitSvg(a)}
+        <b style="font-size:14.5px">${esc(r.name)}</b>
+        <div class="muted" style="font-size:12px;margin-top:2px">${a.on ? `🟢 ${HM_MODE[a.mode] || ""} ${a.setC ?? ""}°` : "⚪ مطفأ"}${t === null ? "" : ` · الغرفة ${Number(t).toFixed(1)}°${src === "ac" ? "*" : src === "stale" ? " (قديمة)" : ""}`}</div>
+        <div class="muted" style="font-size:11px">${busy ? "⏳ يرسل الأمر…" : ""}</div></div>
+      <div class="rem">${hmRemoteSvg(a, r.ac)}</div>
     </div>`;
-  }).join("")}</div><div class="muted" style="font-size:11.5px;margin-top:6px">كل ضغطة تُرسل للمكيف مباشرة (2–5 ثوانٍ عبر سحابة Gree)، ثم تُقرأ حالته للتأكيد.</div></div>`;
+  }).join("")}</div><div class="muted" style="font-size:11.5px;margin-top:6px">اضغط أزرار الريموت كأنك تمسكه: كل ضغطة تُرسل للمكيف مباشرة (2–5 ثوانٍ عبر سحابة Gree) ثم تُقرأ حالته وتظهر على شاشة الريموت. * = حرارة من حساس المكيف.</div></div>`;
 }
 function hmTemp(mac, d) {
   const a = homeData.acs[mac]; if (!a || a.error) return;
@@ -1360,7 +1435,7 @@ async function hmAc(mac, want) {
     await apiPost("gree", { id: homeSid, mac, ...want });
     await new Promise((r) => setTimeout(r, 1500));
     const st = (await api(`gree?id=${homeSid}&op=state&mac=${encodeURIComponent(mac)}`)).state;
-    Object.assign(a, { on: st.on, mode: st.mode, setC: st.setC, fan: st.fan, roomC: st.roomC });
+    for (const k of ["on", "mode", "setC", "fan", "roomC", "turbo", "quiet", "light", "swingV", "swingH", "sleep", "xfan", "health"]) if (st[k] !== undefined && st[k] !== null) a[k] = st[k];
   } catch (e) { showErr(e.message); }
   hmBusy[mac] = false; renderHome();
 }
