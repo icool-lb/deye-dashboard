@@ -19,6 +19,13 @@ header .t{flex:1;line-height:1.2;min-width:0}
 header .t b{display:block;font-size:15px;color:var(--blue)}
 header .t span{font-size:11px;color:var(--orange);font-weight:700;letter-spacing:.5px}
 main{max-width:1100px;margin:0 auto;padding:12px}
+.hm-energy{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.hm-energy .tile{border-radius:12px;padding:8px 2px;background:#f6f9fc;border:1px solid var(--line)}
+.hm-energy .tile.act{background:#fff;border-color:var(--blue)}
+.hm-energy svg{width:40px;height:40px;display:block;margin:0 auto 2px}
+.hm-energy .v{font-size:18px;font-weight:800;line-height:1.25;white-space:nowrap}
+.hm-energy .v small{font-size:11px;font-weight:600;color:var(--muted)}
+.hm-energy .s{font-size:11px;color:var(--muted);line-height:1.35}
 .hm-floors{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
 .hm-floor svg,.hm-tank svg{direction:ltr;unicode-bidi:isolate}
 .hm-floor svg{width:100%;height:auto;display:block}
@@ -1200,7 +1207,8 @@ async function loadHome() {
   if (homeSid !== sid) { homeSel = null; homeData = null; }
   homeSid = sid;
   clearInterval(homeTimer);
-  if (!homeData) $("homeBody").innerHTML = '<div class="card loading">قراءة الخزانات والحساسات والمكيفات… (حتى 20 ثانية)</div>';
+  if (!homeData) { homeLive = null; $("homeBody").innerHTML = '<div class="card" id="homeEnergy"></div><div class="card loading">قراءة الخزانات والحساسات والمكيفات… (حتى 20 ثانية)</div>'; $("homeEnergy").innerHTML = hmEnergyHtml(); }
+  hmLoadLive(sid);
   try {
     const r = await api(`home?id=${sid}`);
     if (homeSid !== sid) return;
@@ -1274,6 +1282,7 @@ function renderHome() {
       <div class="row"><span class="muted" style="font-size:12px">آخر قراءة ${when}</span><button class="ghost" style="padding:4px 10px" onclick="loadHome()">↻</button></div></div>
       <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div>
       ${d.errors?.length ? `<div class="fd warn" style="font-size:12px;margin-top:6px">${d.errors.map(esc).join("<br>")}</div>` : ""}</div>
+    <div class="card" id="homeEnergy">${hmEnergyHtml()}</div>
     ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
     ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div>${d.heaters.filter((h) => !h.error).map((h) => `<div id="hlog-${h.dev}" style="margin-top:10px"></div>`).join("")}</div>` : ""}
     <div class="hm-floors">${floors}</div>
@@ -1287,6 +1296,35 @@ function renderHome() {
     if (hlogCache[k]) hlogDraw(h.dev, hlogCache[k]);
     if (!day || day === hlogCache[`${h.dev}|today`]?.day) hlogLoad(h.dev); else if (!hlogCache[k]) hlogLoad(h.dev, day); // today refreshes with the page
   }
+}
+// ---- energy strip: panels, battery, load, grid (EDL) from the inverter ----
+let homeLive = null;
+const HM_IC = {
+  pv: `<svg viewBox="0 0 40 40"><circle cx="31" cy="8" r="5" fill="#f5b301"/><path d="M5 34 L11 16 H35 L29 34 Z" fill="#0066A7"/><path d="M8 25 H32 M14 16 L10 34 M20 16 L17 34 M27 16 L23 34" stroke="#cfe3f5" stroke-width="1.4"/></svg>`,
+  bat: (soc) => `<svg viewBox="0 0 40 40"><rect x="7" y="8" width="26" height="28" rx="4" fill="none" stroke="#14222f" stroke-width="2.2"/><rect x="15" y="4" width="10" height="4" rx="1.5" fill="#14222f"/><rect x="10" y="${11 + 22 * (1 - (soc ?? 0) / 100)}" width="20" height="${22 * (soc ?? 0) / 100}" rx="2" fill="${(soc ?? 0) <= 20 ? "#e8574a" : (soc ?? 0) <= 50 ? "#f2a93b" : "#1a9b5c"}"/></svg>`,
+  load: `<svg viewBox="0 0 40 40"><path d="M6 19 L20 7 L34 19" fill="none" stroke="#14222f" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 17 V34 H30 V17" fill="none" stroke="#14222f" stroke-width="2.4"/><path d="M21 18 L16 27 H21 L19 33 L25 23 H20 Z" fill="#F1471E"/></svg>`,
+  grid: (on) => `<svg viewBox="0 0 40 40"><path d="M20 4 L12 36 M20 4 L28 36 M14 28 H26 M16 19 H24 M8 12 H32 M10 12 V16 M30 12 V16" stroke="${on ? "#0066A7" : "#9aaabb"}" stroke-width="2.2" fill="none" stroke-linecap="round"/>${on ? "" : `<line x1="6" y1="34" x2="34" y2="6" stroke="#c0392b" stroke-width="2.6"/>`}</svg>`,
+};
+function hmEnergyHtml() {
+  const f = homeLive?.flow;
+  if (!f) return `<div class="muted" style="font-size:12px;text-align:center">${homeLive?.error ? "⚠️ " + esc(homeLive.error) : "قراءة الإنفرتر…"}</div>`;
+  const dv = f.devices?.[0] || {}, kw = (x) => (x === null || x === undefined ? "—" : Math.abs(x) < 10 ? Math.abs(x).toFixed(2) : Math.abs(x).toFixed(1));
+  const charging = (f.bat ?? 0) < -0.05, discharging = (f.bat ?? 0) > 0.05;
+  const gridName = f.gridIsGen ? "المولد" : "كهرباء الدولة", gridOn = f.gridIsGen ? f.gridOn : f.gridOn;
+  const tile = (act, icon, title, v, sub) => `<div class="tile${act ? " act" : ""}">${icon}<div class="s" style="font-weight:700;color:var(--ink)">${title}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const ago = f.ts ? Math.round((Date.now() / 1000 - f.ts) / 60) : null;
+  return `<div class="hm-energy">
+    ${tile(f.pv > 0.05, HM_IC.pv, "الألواح", `${kw(f.pv)}<small> kW</small>`, `اليوم ${dv.pvToday ?? "—"} kWh`)}
+    ${tile(true, HM_IC.bat(f.soc), "البطارية", `${f.soc ?? "—"}%`, `${charging ? `⬆ تشحن ${kw(f.bat)}kW` : discharging ? `⬇ تفرّغ ${kw(f.bat)}kW` : "ثابتة"}${f.battTemp !== undefined && f.battTemp !== null ? ` · ${f.battTemp}°` : ""}`)}
+    ${tile(true, HM_IC.load, "الحمل", `${kw(f.load)}<small> kW</small>`, `اليوم ${dv.loadToday ?? "—"} kWh`)}
+    ${tile(gridOn, HM_IC.grid(gridOn), gridName, gridOn ? `${kw(f.grid)}<small> kW</small>` : "مقطوعة", gridOn ? `${dv.gridV?.[0] ?? "—"} V · ${dv.gridHz || "—"} Hz` : (f.genOn && !f.gridIsGen ? "🟠 المولد شغّال" : "—"))}
+  </div>
+  <div class="s muted" style="font-size:11px;text-align:center;margin-top:5px">${f.stale ? "⚠️ النظام غير متصل — آخر قراءة قديمة" : `الإنفرتر · قبل ${ago ?? "—"} دقيقة`}${homeLive.runtime?.ok && homeLive.runtime.msg ? ` · ${esc(homeLive.runtime.msg)}` : ""}</div>`;
+}
+async function hmLoadLive(sid) {
+  try { homeLive = await api(`live?id=${sid}`); if (!homeLive.flow?.ok) homeLive = { error: "لا قراءة من الإنفرتر" }; }
+  catch (e) { homeLive = { error: e.message }; }
+  if (homeSid === sid && $("homeEnergy")) $("homeEnergy").innerHTML = hmEnergyHtml();
 }
 // ---- AC remote cards ----
 const HM_MODES = [["cool", "❄️ تبريد"], ["heat", "☀️ تدفئة"], ["dry", "💧 تجفيف"], ["fan", "🌀 مروحة"], ["auto", "أوتو"]];
