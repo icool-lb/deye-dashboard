@@ -1275,13 +1275,18 @@ function renderHome() {
       <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div>
       ${d.errors?.length ? `<div class="fd warn" style="font-size:12px;margin-top:6px">${d.errors.map(esc).join("<br>")}</div>` : ""}</div>
     ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
-    ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div></div>` : ""}
+    ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div>${d.heaters.filter((h) => !h.error).map((h) => `<div id="hlog-${h.dev}" style="margin-top:10px"></div>`).join("")}</div>` : ""}
     <div class="hm-floors">${floors}</div>
     ${hmAcsHtml()}
     <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
     <div id="homePanel"></div>
 `;
   renderHomePanel();
+  for (const h of d.heaters || []) if (!h.error) {
+    const day = hlogDay[h.dev], k = `${h.dev}|${day || "today"}`;
+    if (hlogCache[k]) hlogDraw(h.dev, hlogCache[k]);
+    if (!day || day === hlogCache[`${h.dev}|today`]?.day) hlogLoad(h.dev); else if (!hlogCache[k]) hlogLoad(h.dev, day); // today refreshes with the page
+  }
 }
 // ---- AC remote cards ----
 const HM_MODES = [["cool", "❄️ تبريد"], ["heat", "☀️ تدفئة"], ["dry", "💧 تجفيف"], ["fan", "🌀 مروحة"], ["auto", "أوتو"]];
@@ -1320,6 +1325,48 @@ async function hmAc(mac, want) {
     Object.assign(a, { on: st.on, mode: st.mode, setC: st.setC, fan: st.fan, roomC: st.roomC });
   } catch (e) { showErr(e.message); }
   hmBusy[mac] = false; renderHome();
+}
+// ---- cylinder temperature chart (one reading every 10 min, kept per day) ----
+let hlogDay = {}, hlogCache = {};
+function hlogShift(day, n) { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+async function hlogLoad(dev, day) {
+  const box = $("hlog-" + dev); if (!box) return;
+  if (day && day === hlogCache[`${dev}|today`]?.day) day = null; // today's date = live day
+  const k = `${dev}|${day || "today"}`;
+  if (!hlogCache[k] || !day) { try { hlogCache[k] = await api(`home?id=${homeSid}&op=hlog&dev=${encodeURIComponent(dev)}${day ? `&day=${day}` : ""}`); } catch (e) { box.innerHTML = `<div class="muted" style="font-size:12px">${esc(e.message)}</div>`; return; } }
+  const r = hlogCache[k]; hlogDay[dev] = r.day; hlogDraw(dev, r);
+}
+function hlogDraw(dev, r) {
+  const box = $("hlog-" + dev); if (!box) return;
+  const pts = r.pts.filter((p) => p[1] !== null), today = hlogShift(new Date().toISOString().slice(0, 10), 0);
+  const W = 720, H = 260, L = 44, R = 22, T = 12, B = 30;
+  const nav = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+    <b style="font-size:13.5px">📈 حرارة القنينة — ${r.day}</b>
+    <div class="row" style="gap:4px;direction:ltr"><button class="ghost" style="padding:3px 10px" onclick="hlogLoad('${dev}','${hlogShift(r.day, -1)}')">◀ أمس</button>
+    <input type="date" value="${r.day}" max="${today}" style="width:auto;padding:3px" onchange="hlogLoad('${dev}',this.value)">
+    <button class="ghost" style="padding:3px 10px" ${r.day >= today ? "disabled" : ""} onclick="hlogLoad('${dev}','${hlogShift(r.day, 1)}')">غداً ▶</button></div></div>`;
+  if (!pts.length) { box.innerHTML = nav + `<div class="muted" style="font-size:12.5px;padding:14px 0">لا قراءات لهذا اليوم. التسجيل بدأ يوم 15/12/2026، كل 10 دقائق.</div>`; return; }
+  const temps = pts.map((p) => p[1]), mn = Math.min(...temps), mx = Math.max(...temps), avg = temps.reduce((a, b) => a + b, 0) / temps.length;
+  const lo = Math.floor((mn - 3) / 5) * 5, hi = Math.ceil((mx + 3) / 5) * 5;
+  const X = (m) => L + (W - L - R) * m / 1440, Y = (t) => T + (H - T - B) * (1 - (t - lo) / (hi - lo || 1));
+  let path = "", prev = null;
+  for (const p of pts) { path += `${prev !== null && p[0] - prev <= 30 ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`; prev = p[0]; }
+  const on = r.pts.filter((p) => p[2]).map((p) => `<rect x="${X(p[0])}" y="${T}" width="${Math.max(1.5, X(10) - X(0))}" height="${H - T - B}" fill="#f1471e" opacity=".13"/>`).join("");
+  const gy = []; for (let t = lo; t <= hi; t += 5) gy.push(`<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#e3e9ef"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="13" fill="#5b6977">${t}°</text>`);
+  const gx = []; for (let h = 0; h <= 24; h += 3) gx.push(`<line x1="${X(h * 60)}" x2="${X(h * 60)}" y1="${T}" y2="${H - B}" stroke="#eef2f6"/><text x="${X(h * 60)}" y="${H - 9}" text-anchor="middle" font-size="13" fill="#5b6977">${String(h).padStart(2, "0")}:00</text>`);
+  const last = pts[pts.length - 1], hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const iMx = temps.indexOf(mx), iMn = temps.indexOf(mn);
+  const onMin = r.pts.filter((p) => p[2]).length * 10;
+  box.innerHTML = nav + `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;direction:ltr" role="img" aria-label="منحنى حرارة القنينة">
+    ${gy.join("")}${gx.join("")}${on}
+    <path d="${path}" fill="none" stroke="#0066A7" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${X(pts[iMx][0])}" cy="${Y(mx)}" r="4" fill="#e8574a"/><circle cx="${X(pts[iMn][0])}" cy="${Y(mn)}" r="4" fill="#2f8fdd"/>
+    <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4.5" fill="#0066A7" stroke="#fff" stroke-width="2"/></svg>
+    <div class="row" style="gap:12px;flex-wrap:wrap;font-size:12.5px;margin-top:2px">
+      <span>🔴 أعلى <b>${mx.toFixed(1)}°</b> (${hm(pts[iMx][0])})</span><span>🔵 أدنى <b>${mn.toFixed(1)}°</b> (${hm(pts[iMn][0])})</span>
+      <span>المعدل <b>${avg.toFixed(1)}°</b></span><span>آخر قراءة <b>${last[1].toFixed(1)}°</b> (${hm(last[0])})</span>
+      ${onMin ? `<span style="color:#c2410c">🔥 السخان الكهربائي ~${onMin >= 60 ? (onMin / 60).toFixed(1) + " ساعة" : onMin + " دقيقة"} (المظلل)</span>` : `<span class="muted">السخان الكهربائي لم يعمل</span>`}
+      <span class="muted">${r.pts.length} قراءة</span></div>`;
 }
 function homePick(id) { homeSel = homeSel === id ? null : id; renderHome(); if (homeSel) setTimeout(() => $("homePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); }
 function renderHomePanel() {
