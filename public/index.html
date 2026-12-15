@@ -1208,6 +1208,14 @@ async function loadHome() {
     homeTimer = setInterval(() => { if (!$("t-home").classList.contains("hide") && homeSid === String(stId(cur))) loadHome(); else clearInterval(homeTimer); }, 60000);
   } catch (e) { $("homeBody").innerHTML = `<div class="card fd warn">${esc(e.message)}</div>`; }
 }
+// Room temperature: the room sensor when it is online, else the AC's own sensor, else the sensor's last (stale) value.
+function hmRoomTemp(r) {
+  const sen = r.sensor ? homeData.sensors[r.sensor] : null, ac = r.ac ? homeData.acs[r.ac] : null;
+  if (sen && sen.online !== false && sen.tempC !== null) return [sen.tempC, "sensor"];
+  if (ac && !ac.error && ac.roomC !== null && ac.roomC !== undefined) return [ac.roomC, "ac"];
+  if (sen && sen.tempC !== null) return [sen.tempC, "stale"];
+  return [null, null];
+}
 function hmLightsOn(r) {
   let on = 0, all = 0;
   for (const [, id] of r.lights || []) { const L = homeData.lights[id]; if (!L) continue; if (L.channels) { all += L.channels.length; on += L.channels.filter((c) => c.on).length; } else { all++; if (L.on) on++; } }
@@ -1245,14 +1253,16 @@ function renderHome() {
   };
   const roomSvg = (r) => {
     const sen = r.sensor ? d.sensors[r.sensor] : null, ac = r.ac ? d.acs[r.ac] : null;
-    const temp = sen?.tempC ?? (ac && !ac.error ? ac.roomC : null);
+    const [temp, src] = hmRoomTemp(r);
     const [lon, lall] = hmLightsOn(r);
     const x = r.x * S, y = r.y * S, w = r.w * S, h = r.h * S, cx = x + w / 2;
     return `<g class="hm-room${homeSel === r.id ? " sel" : ""}" onclick="homePick('${r.id}')">
       <rect class="r" x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="10" fill="${hmColor(temp)}" fill-opacity=".55" stroke="#56687a" stroke-width="2"/>
       <text x="${cx}" y="${y + 30}" text-anchor="middle" font-size="19" font-weight="700" fill="#14222f">${esc(r.name)}</text>
       <text x="${cx}" y="${y + h / 2 + 14}" text-anchor="middle" font-size="40" font-weight="800" fill="#14222f">${temp === null ? "—" : temp.toFixed(1) + "°"}</text>
-      ${sen?.hum !== null && sen?.hum !== undefined ? `<text x="${cx}" y="${y + h / 2 + 42}" text-anchor="middle" font-size="17" fill="#33485c">💧 ${Math.round(sen.hum)}%</text>` : ""}
+      ${src === "sensor" && sen?.hum !== null && sen?.hum !== undefined ? `<text x="${cx}" y="${y + h / 2 + 42}" text-anchor="middle" font-size="17" fill="#33485c">💧 ${Math.round(sen.hum)}%</text>`
+        : src === "ac" ? `<text x="${cx}" y="${y + h / 2 + 42}" text-anchor="middle" font-size="15" fill="#33485c">حساس المكيف</text>`
+        : src === "stale" ? `<text x="${cx}" y="${y + h / 2 + 42}" text-anchor="middle" font-size="15" fill="#c0392b">⚠️ قراءة قديمة</text>` : ""}
       ${ac ? `<text x="${x + 14}" y="${y + h - 14}" text-anchor="start" font-size="17" font-weight="700" fill="${ac.error ? "#c0392b" : ac.on ? "#1a9b5c" : "#56687a"}">❄ <tspan>${ac.error ? "لا رد" : ac.on ? `${HM_MODE[ac.mode] || ""} ${ac.setC ?? ""}°` : "مطفأ"}</tspan></text>` : ""}
       ${lall ? `<text x="${x + w - 14}" y="${y + h - 14}" text-anchor="end" font-size="17" font-weight="700" fill="${lon ? "#b8860b" : "#56687a"}">💡 ${lon}/${lall}</text>` : ""}
     </g>`;
@@ -1262,14 +1272,15 @@ function renderHome() {
   const when = new Date(d.at).toLocaleTimeString("ar-LB", { hour: "2-digit", minute: "2-digit" });
   $("homeBody").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🏠 ${esc(d.map.name || "المنزل")}</h3>
       <div class="row"><span class="muted" style="font-size:12px">آخر قراءة ${when}</span><button class="ghost" style="padding:4px 10px" onclick="loadHome()">↻</button></div></div>
-      <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">خريطة تقريبية. اضغط على أي غرفة للتحكم بالإنارة والمكيف. تتحدث كل دقيقة.</div>
+      ${d.errors?.length ? `<div class="fd warn" style="font-size:12px;margin-top:6px">${d.errors.map(esc).join("<br>")}</div>` : ""}</div>
     ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
     ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div></div>` : ""}
     <div class="hm-floors">${floors}</div>
     ${hmAcsHtml()}
     <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
     <div id="homePanel"></div>
-    ${d.errors?.length ? `<div class="fd warn" style="font-size:12px">${d.errors.map(esc).join("<br>")}</div>` : ""}`;
+`;
   renderHomePanel();
 }
 // ---- AC remote cards ----
@@ -1285,7 +1296,7 @@ function hmAcsHtml() {
     const dis = busy ? "disabled" : "";
     return `<div class="hm-ac${a.on ? " on" : ""}" id="ac-${r.ac}">
       <div class="top"><div><b style="font-size:15px">${esc(r.name)}</b>
-        <div class="muted" style="font-size:12px">${a.on ? `🟢 شغّال — ${HM_MODE[a.mode] || ""}` : "⚪ مطفأ"}${sen?.tempC !== null && sen?.tempC !== undefined ? ` · الغرفة ${sen.tempC.toFixed(1)}°` : ""}${busy ? " · ⏳ يرسل…" : ""}</div></div>
+        <div class="muted" style="font-size:12px">${a.on ? `🟢 شغّال — ${HM_MODE[a.mode] || ""}` : "⚪ مطفأ"}${(() => { const [t, src] = hmRoomTemp(r); return t === null ? "" : ` · الغرفة ${Number(t).toFixed(1)}°${src === "ac" ? " (حساس المكيف)" : src === "stale" ? " (قديمة)" : ""}`; })()}${busy ? " · ⏳ يرسل…" : ""}</div></div>
         <button class="pw" ${dis} onclick="hmAc('${r.ac}',{on:${!a.on}})" aria-label="تشغيل/إطفاء">⏻</button></div>
       <div class="tmp"><button ${dis} onclick="hmTemp('${r.ac}',-1)">−</button><b>${a.setC ?? "—"}°</b><button ${dis} onclick="hmTemp('${r.ac}',1)">+</button></div>
       <div class="seg">${HM_MODES.map(([k, t]) => `<button class="${a.mode === k ? "sel" : ""}" ${dis} onclick="hmAc('${r.ac}',{mode:'${k}'})">${t}</button>`).join("")}</div>
@@ -1323,7 +1334,7 @@ function renderHomePanel() {
     return `<div style="margin:6px 0"><b style="font-size:13px">${esc(L.name)}</b>${L.online ? "" : ` <span class="muted" style="font-size:11px">(قد لا يستجيب)</span>`}<div>${chs}</div></div>`;
   }).join("");
   box.innerHTML = `<div class="card"><h3>${esc(r.name)}</h3>
-    ${sen ? `<div style="font-size:14px">🌡 ${sen.tempC ?? "—"}°C · 💧 ${sen.hum ?? "—"}%${sen.battery !== null ? ` · 🔋 حساس ${sen.battery}%` : ""}${sen.battery !== null && sen.battery < 25 ? ` <span style="color:var(--bad)">(بدّل البطارية)</span>` : ""}</div>` : ""}
+    ${sen ? `<div style="font-size:14px">${sen.online === false ? `<span style="color:var(--bad)">⚠️ حساس الغرفة غير متصل، آخر قراءة له:</span> ` : ""}🌡 ${sen.tempC ?? "—"}°C · 💧 ${sen.hum ?? "—"}%${sen.battery !== null ? ` · 🔋 حساس ${sen.battery}%` : ""}${sen.battery !== null && sen.battery < 25 ? ` <span style="color:var(--bad)">(بدّل البطارية)</span>` : ""}</div>` : ""}
     ${ac ? `<div style="margin-top:8px;font-size:14px">❄️ المكيف: ${ac.error ? esc(ac.error) : `${ac.on ? "🟢 شغّال" : "⚪ مطفأ"} — ${HM_MODE[ac.mode] || "—"} — الضبط ${ac.setC ?? "—"}° — حساس المكيف ${ac.roomC ?? "—"}°`}
       ${ac.error ? "" : `<div style="margin-top:4px"><button class="ghost" onclick="homeAc('${r.ac}',${!ac.on})">${ac.on ? "⏸ إطفاء" : "▶ تشغيل"}</button></div>`}</div>` : ""}
     ${lights ? `<div style="margin-top:8px"><b>💡 الإنارة</b>${lights}</div>` : ""}
