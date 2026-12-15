@@ -30,6 +30,19 @@ main{max-width:1100px;margin:0 auto;padding:12px}
 .hm-legend i{display:inline-block;width:22px;height:10px;border-radius:3px}
 .hm-ch{display:inline-flex;align-items:center;gap:4px;margin:3px 4px 3px 0;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px}
 .hm-ch.on{background:#fff6d6;border-color:#f0c419}
+.hm-acs{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.hm-ac{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fbfdff}
+.hm-ac.on{border-color:#1a9b5c;background:#f1fbf5}
+.hm-ac .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hm-ac .pw{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:20px;padding:0}
+.hm-ac.on .pw{background:#1a9b5c;border-color:#1a9b5c;color:#fff}
+.hm-ac .seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.hm-ac .seg button{flex:1;min-width:0;white-space:nowrap;padding:8px 2px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px}
+.hm-ac .seg button.sel{background:var(--blue);border-color:var(--blue);color:#fff}
+.hm-ac .tmp{direction:ltr;display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}
+.hm-ac .tmp button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:22px;padding:0}
+.hm-ac .tmp b{font-size:34px;min-width:90px;text-align:center}
+.hm-ac button:disabled{opacity:.5}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 h2{margin:0 0 10px;font-size:17px;color:var(--blue)}
 h3{margin:0 0 8px;font-size:15px}
@@ -1253,10 +1266,49 @@ function renderHome() {
     ${(d.map.tanks || []).length ? `<div class="card"><h3>🚰 خزانات المياه</h3><div class="hm-tanks">${d.tanks.map(tankSvg).join("")}</div></div>` : ""}
     ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div></div>` : ""}
     <div class="hm-floors">${floors}</div>
+    ${hmAcsHtml()}
     <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
     <div id="homePanel"></div>
     ${d.errors?.length ? `<div class="fd warn" style="font-size:12px">${d.errors.map(esc).join("<br>")}</div>` : ""}`;
   renderHomePanel();
+}
+// ---- AC remote cards ----
+const HM_MODES = [["cool", "❄️ تبريد"], ["heat", "☀️ تدفئة"], ["dry", "💧 تجفيف"], ["fan", "🌀 مروحة"], ["auto", "أوتو"]];
+const HM_FANS = [[0, "أوتو"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]];
+let hmBusy = {}, hmTempTimer = {};
+function hmAcsHtml() {
+  const rooms = homeData.map.floors.flatMap((f) => f.rooms).filter((r) => r.ac);
+  if (!rooms.length) return "";
+  return `<div class="card"><h3>❄️ المكيفات</h3><div class="hm-acs">${rooms.map((r) => {
+    const a = homeData.acs[r.ac] || { error: "لا قراءة" }, sen = r.sensor ? homeData.sensors[r.sensor] : null, busy = hmBusy[r.ac];
+    if (a.error) return `<div class="hm-ac"><div class="top"><b>${esc(r.name)}</b><span class="muted" style="font-size:12px">⚠️ ${esc(a.error)}</span></div></div>`;
+    const dis = busy ? "disabled" : "";
+    return `<div class="hm-ac${a.on ? " on" : ""}" id="ac-${r.ac}">
+      <div class="top"><div><b style="font-size:15px">${esc(r.name)}</b>
+        <div class="muted" style="font-size:12px">${a.on ? `🟢 شغّال — ${HM_MODE[a.mode] || ""}` : "⚪ مطفأ"}${sen?.tempC !== null && sen?.tempC !== undefined ? ` · الغرفة ${sen.tempC.toFixed(1)}°` : ""}${busy ? " · ⏳ يرسل…" : ""}</div></div>
+        <button class="pw" ${dis} onclick="hmAc('${r.ac}',{on:${!a.on}})" aria-label="تشغيل/إطفاء">⏻</button></div>
+      <div class="tmp"><button ${dis} onclick="hmTemp('${r.ac}',-1)">−</button><b>${a.setC ?? "—"}°</b><button ${dis} onclick="hmTemp('${r.ac}',1)">+</button></div>
+      <div class="seg">${HM_MODES.map(([k, t]) => `<button class="${a.mode === k ? "sel" : ""}" ${dis} onclick="hmAc('${r.ac}',{mode:'${k}'})">${t}</button>`).join("")}</div>
+      <div class="muted" style="font-size:12px;margin-top:8px">🌀 سرعة المروحة</div><div class="seg" style="margin-top:3px">${HM_FANS.map(([k, t]) => `<button class="${a.fan === k ? "sel" : ""}" ${dis} onclick="hmAc('${r.ac}',{fan:${k}})">${t}</button>`).join("")}</div>
+    </div>`;
+  }).join("")}</div><div class="muted" style="font-size:11.5px;margin-top:6px">كل ضغطة تُرسل للمكيف مباشرة (2–5 ثوانٍ عبر سحابة Gree)، ثم تُقرأ حالته للتأكيد.</div></div>`;
+}
+function hmTemp(mac, d) {
+  const a = homeData.acs[mac]; if (!a || a.error) return;
+  a.setC = Math.max(16, Math.min(30, (a.setC ?? 24) + d)); renderHome();
+  clearTimeout(hmTempTimer[mac]);
+  hmTempTimer[mac] = setTimeout(() => hmAc(mac, { setC: a.setC }), 900); // wait for the last tap
+}
+async function hmAc(mac, want) {
+  const a = homeData.acs[mac]; if (!a || hmBusy[mac]) return;
+  hmBusy[mac] = true; Object.assign(a, want); renderHome();
+  try {
+    await apiPost("gree", { id: homeSid, mac, ...want });
+    await new Promise((r) => setTimeout(r, 1500));
+    const st = (await api(`gree?id=${homeSid}&op=state&mac=${encodeURIComponent(mac)}`)).state;
+    Object.assign(a, { on: st.on, mode: st.mode, setC: st.setC, fan: st.fan, roomC: st.roomC });
+  } catch (e) { showErr(e.message); }
+  hmBusy[mac] = false; renderHome();
 }
 function homePick(id) { homeSel = homeSel === id ? null : id; renderHome(); if (homeSel) setTimeout(() => $("homePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); }
 function renderHomePanel() {
