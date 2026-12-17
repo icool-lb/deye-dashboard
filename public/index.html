@@ -215,6 +215,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
       <button data-t="settings" onclick="tab('settings')">⚙️ الإعدادات</button>
       <button data-t="file" onclick="tab('file')">📁 ملف النظام</button>
       <button data-t="devices" onclick="tab('devices')">الأجهزة</button>
+      <button data-t="battery" onclick="tab('battery')">🔋 باكات البطارية</button>
       <button data-t="report" onclick="tab('report')">تقرير شهري</button>
       <button data-t="wx" onclick="tab('wx')" style="grid-column:1/-1;font-weight:800">🌦️ الطقس · الصواعق · توقع الإنتاج والاستهلاك</button>
       <button data-t="reports" onclick="tab('reports')" style="grid-column:1/-1;font-weight:800">📑 تشخيص · دراسة تقليل المولد · تقارير Deye</button>
@@ -250,6 +251,7 @@ footer{text-align:center;font-size:11px;color:var(--muted);padding:16px}
     </div>
 
     <div id="t-devices" class="hide"><div id="devBody"></div></div>
+    <div id="t-battery" class="hide"><div class="card row" style="justify-content:space-between"><div class="row"><h3 style="margin:0">🔋 باكات البطارية — قراءة حية</h3><button class="ghost" style="padding:5px 10px" onclick="loadBattery()">↻</button></div><select id="bhDays" style="width:auto" onchange="loadBattery()"><option value="2">آخر يومين</option><option value="3" selected>آخر 3 أيام</option><option value="7">آخر 7 أيام</option></select></div><div id="battBody"></div></div>
     <div id="t-eval" class="hide"><div class="card row"><select id="evDays" style="width:auto" onchange="loadEval()"><option value="14">آخر 14 يوم</option><option value="30" selected>آخر 30 يوم</option><option value="60">آخر 60 يوم</option></select><span class="muted">يحلل الألواح والـ Strings والإنفرتر والبطارية</span></div><div id="evalBody"></div></div>
     <div id="t-doctor" class="hide"><div id="docBody"></div></div>
     <div id="t-wx" class="hide"><div id="wxBody"></div></div>
@@ -357,8 +359,8 @@ function openStation(id) {
 }
 function tab(t) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  ["peaks", "live", "day", "devices", "eval", "report", "health", "home", "settings", "file", "doctor", "reports", "wx"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
-  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, eval: loadEval, report: () => {}, health: loadHealth, home: loadHome, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports, wx: loadWx })[t]();
+  ["peaks", "live", "day", "devices", "battery", "eval", "report", "health", "home", "settings", "file", "doctor", "reports", "wx"].forEach((x) => $("t-" + x).classList.toggle("hide", x !== t));
+  ({ peaks: loadPeaks, live: loadLive, day: loadDay, devices: loadDevices, battery: loadBattery, eval: loadEval, report: () => {}, health: loadHealth, home: loadHome, settings: loadSettingsTab, file: loadFile, doctor: loadDoctor, reports: loadReports, wx: loadWx })[t]();
 }
 document.querySelectorAll("#ranges button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#ranges button").forEach((x) => x.classList.toggle("on", x === b));
@@ -577,6 +579,52 @@ async function loadDevices() {
   } catch (e) { body.innerHTML = ""; showErr(e.message); }
 }
 
+
+// ---- battery packs ----
+function dColor(d) { return d == null ? "#8795a1" : d < 80 ? "#1a9b5c" : d < 200 ? "#f39c12" : "#c0392b"; }
+function battStat(label, val, unit) { return `<div class="dev" style="text-align:center;padding:8px"><div class="muted" style="font-size:11px">${label}</div><div style="font-size:18px;font-weight:800" class="ltr">${val ?? "—"}<span style="font-size:11px;font-weight:400"> ${unit || ""}</span></div></div>`; }
+async function loadBattery() {
+  const body = $("battBody"); body.innerHTML = '<div class="card loading">جاري القراءة من البطاريات…</div>';
+  const days = $("bhDays")?.value || 3;
+  try {
+    const [live, hist] = await Promise.all([api(`battlive?id=${stId(cur)}`), api(`batthist?id=${stId(cur)}&days=${days}`).catch(() => ({ clusters: [] }))]);
+    showErr("");
+    const hByn = Object.fromEntries((hist.clusters || []).map((c) => [c.sn, c]));
+    if (!live.clusters || !live.clusters.length) { body.innerHTML = '<div class="card loading">لا توجد بيانات بطارية لهذا النظام</div>'; return; }
+    body.innerHTML = live.clusters.map((c) => {
+      const h = hByn[c.sn] || {};
+      const weak = h.weakestPackOverall && h.weakestPackOverall[0];
+      const cliff = h.cliffs && h.cliffs.length ? h.cliffs[h.cliffs.length - 1] : null;
+      const minHot = c.minCell && c.minCell.v != null && c.minCell.v < 3.0;
+      return `<div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div><b class="ltr">كلاستر ${esc(c.sn)}</b> <span class="muted">· إنفرتر ${esc(c.inverter || "?")}</span></div>
+          <span class="badge ${c.online ? "" : "stale"}">${c.online ? "متصل" : "غير متصل"}</span>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px;margin-top:8px">
+          ${battStat("الجهد", c.voltage, "V")}${battStat("SOC", c.soc, "%")}${battStat("SOH", c.soh, "%")}${battStat("التيار", c.current, "A")}
+          <div class="dev" style="text-align:center;padding:8px;border:2px solid ${dColor(c.delta)}"><div class="muted" style="font-size:11px">Δ الخلايا</div><div style="font-size:18px;font-weight:800;color:${dColor(c.delta)}" class="ltr">${c.delta ?? "—"} mV</div></div>
+          ${battStat("عدد الباكات", c.packs, "")}
+        </div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+          <div class="dev" style="padding:8px"><div class="muted" style="font-size:11px">أعلى خلية</div><div class="ltr" style="font-weight:700">${c.maxCell.v ?? "—"} V</div><div class="muted" style="font-size:11px">باك ${c.maxCell.pack ?? "?"} · خلية ${c.maxCell.cell ?? "?"}</div></div>
+          <div class="dev" style="padding:8px;${minHot ? "border:2px solid #c0392b" : ""}"><div class="muted" style="font-size:11px">أدنى خلية ${minHot ? "⚠️" : ""}</div><div class="ltr" style="font-weight:700;${minHot ? "color:#c0392b" : ""}">${c.minCell.v ?? "—"} V</div><div class="muted" style="font-size:11px">باك ${c.minCell.pack ?? "?"} · خلية ${c.minCell.cell ?? "?"}</div></div>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin-top:6px">
+          ${battStat("أعلى حرارة", c.tempMax && c.tempMax.c, "℃")}${battStat("أدنى حرارة", c.tempMin && c.tempMin.c, "℃")}${battStat("حرارة BMS", c.bmsTemp, "℃")}${battStat("الدورات", c.cycles, "")}
+        </div>
+        <div class="grid" style="margin-top:6px">
+          <span>حد الشحن: <b class="ltr">${c.chargeLimit ?? "—"} A</b></span><span>حد التفريغ: <b class="ltr">${c.dischargeLimit ?? "—"} A</b></span>
+          <span>الشحن: <b>${esc(c.chargeOk || "—")}</b></span><span>التفريغ: <b>${esc(c.dischargeOk || "—")}</b></span>
+        </div>
+        ${weak ? `<div style="margin-top:8px;padding:8px;border-radius:8px;background:rgba(192,57,43,.08)">
+          <b style="color:#c0392b">🔴 الباك الأضعف: باك ${weak.pack}</b> <span class="muted">(الأدنى في ${weak.count} قراءة من آخر ${esc(String(days))} أيام)</span>
+          ${cliff ? `<div class="muted" style="font-size:12px;margin-top:4px">آخر هبوط SOC: ${esc(cliff.time)} — من ${cliff.socFrom}% إلى ${cliff.socTo}% · أدنى خلية ${cliff.minV}V بالباك ${cliff.minBMU} · Δ ${cliff.delta}mV</div>` : ""}
+        </div>` : ""}
+      </div>`;
+    }).join("") + `<div class="muted" style="font-size:12px;padding:0 6px">ℹ️ Deye يعطي أعلى/أدنى خلية ورقم الباك والحرارة لكل كلاستر حياً. الجدول الكامل لكل 12 باك بنفس اللحظة يتطلب قراءة محلية (BMS-TOOL / HVESS-Monitor).</div>`;
+  } catch (e) { body.innerHTML = ""; showErr(e.message); }
+}
 
 // ---------------- map ----------------
 const MCAT = { on: ["متصل", "#1a9b5c"], part: ["متصل جزئياً", "#f39c12"], off: ["غير متصل", "#c0392b"], nodev: ["بدون جهاز", "#8795a1"] };
