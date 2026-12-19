@@ -1359,46 +1359,69 @@ function renderHome() {
     if (!day || day === hlogCache[`${h.dev}|today`]?.day) hlogLoad(h.dev); else if (!hlogCache[k]) hlogLoad(h.dev, day); // today refreshes with the page
   }
 }
-// ---- Dahua (DoLynk): NVR / VTO attached to this system ----
-let dhData = null, dhBusy = false;
+// ---- Dahua (DoLynk Open ARC): devices stay in DMSS and are entrusted to the iCOOL ARC account ----
+let dhData = null, dhBusy = false, dhSnaps = {}, dhAreas = {};
 async function dhLoad(sid) {
-  try { const r = await api(`dahua?op=list&id=${sid}`); dhData = { sid, ...r }; }
-  catch (e) { dhData = { sid, error: e.message, devices: [] }; }
-  if ($("homeDahua") && homeSid === sid) $("homeDahua").innerHTML = dhHtml();
+  const out = { sid };
+  try { out.st = await api("dahua?op=arc-status"); } catch (e) { out.error = e.message; }
+  if (out.st?.login) { try { out.devices = (await api("dahua?op=arc-devices")).devices; } catch (e) { out.error = e.message; } }
+  dhData = out; dhRender();
+  if (out.st && out.st.configured && !out.st.registered && !dhAreas.c) dhArea(1, "", "c");
 }
+function dhRender() { if ($("homeDahua") && dhData && homeSid === dhData.sid) $("homeDahua").innerHTML = dhHtml(); }
+async function dhArea(type, code, slot) {
+  try { dhAreas[slot] = (await api(`dahua?op=arc-areas&type=${type}&code=${encodeURIComponent(code)}`)).areas; }
+  catch (e) { dhAreas[slot] = []; dhMsg(e.message, true); }
+  if (slot === "c") { const lb = dhAreas.c.find((x) => /leban/i.test(x.name)); if (lb) { dhAreas.cv = lb.code; dhAreas.s = null; await dhArea(2, lb.code, "s"); return; } }
+  dhRender();
+}
+function dhSel(id, slot, val, onch) {
+  const L = dhAreas[slot]; if (!L) return "";
+  return `<select id="${id}" onchange="${onch}"><option value="">—</option>${L.map((x) => `<option value="${esc(x.code)}"${x.code === val ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`;
+}
+function dhMsg(t, bad) { const m = $("dhMsg"); if (m) m.innerHTML = `<span style="color:${bad ? "#c33" : "#2a7"}">${esc(t)}</span>`; }
 function dhHtml() {
-  const d = dhData;
-  if (!d) return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3><div class="muted">جارٍ القراءة…</div>';
-  if (d.configured === false) return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3><div class="muted">مفاتيح DoLynk غير مضافة بعد.</div>';
-  const st = (x) => x.error ? `<span class="muted">${esc(x.error)}</span>` : x.deviceExist !== "exist" ? "⚠️ غير موجود في DoLynk" : x.bindStatus === "bind" ? "🟢 مربوط" : "⚪ غير مربوط";
-  const rows = (d.devices || []).map((x) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:6px 0">
-      <div><b>${esc(x.name)}</b> <span class="muted" style="font-size:12px">${esc(x.cat || "")} · ${esc(x.sn)}</span></div>
-      <div class="row"><span style="font-size:12px">${st(x)}</span><button class="ghost" style="padding:2px 8px" onclick="dhForget('${esc(x.sn)}')">✕</button></div></div>`).join("");
-  return `<h3>🎥 كاميرات وجرس الباب (Dahua)</h3>
-    ${d.error ? `<div class="fd warn" style="font-size:12px">${esc(d.error)}</div>` : ""}
-    ${rows || '<div class="muted" style="font-size:13px">لا يوجد جهاز مربوط بعد.</div>'}
-    <details style="margin-top:8px"${rows ? "" : " open"}><summary style="cursor:pointer">➕ ربط جهاز</summary>
-      <div style="display:grid;gap:6px;margin-top:6px;max-width:360px">
-        <input id="dhName" placeholder="الاسم (مثلاً: NVR الفيلا)">
-        <input id="dhSn" placeholder="SN" style="direction:ltr" autocapitalize="characters">
-        <select id="dhCat"><option value="NVR">NVR — مسجّل الكاميرات</option><option value="VTO">VTO — جرس الباب</option><option value="IPC">IPC — كاميرا</option></select>
-        <input id="dhPwd" type="password" placeholder="كلمة سر الجهاز" style="direction:ltr" autocomplete="off">
-        <button onclick="dhAdd()" ${dhBusy ? "disabled" : ""}>ربط</button>
-        <div class="muted" style="font-size:11px">تُشفَّر كلمة السر وتُرسل مباشرة إلى DoLynk، ولا تُحفظ في المنصة.</div>
-        <div id="dhMsg" style="font-size:12px"></div>
-      </div></details>`;
+  const H = '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3>', d = dhData;
+  if (!d) return H + '<div class="muted">جارٍ القراءة…</div>';
+  if (d.error && !d.st) return H + `<div class="fd warn" style="font-size:12px">${esc(d.error)}</div>`;
+  const st = d.st || {};
+  if (!st.configured) return H + '<div class="muted">مفاتيح DoLynk ARC غير مضافة بعد.</div>';
+  const msg = '<div id="dhMsg" style="font-size:12px;margin-top:4px"></div>';
+  if (!st.registered) return H + `<div class="muted" style="font-size:13px">حساب مزوّد الخدمة <b style="direction:ltr;display:inline-block">${esc(st.email)}</b> — الخطوة الأولى: إنشاؤه لدى Dahua.</div>
+    <div style="display:grid;gap:6px;margin-top:8px;max-width:380px">
+      <button class="ghost" onclick="dhCode()" ${dhBusy ? "disabled" : ""}>① أرسل رمز التحقق إلى الإيميل</button>
+      <input id="dhCodeIn" placeholder="② رمز التحقق من الإيميل" inputmode="numeric" style="direction:ltr">
+      <input id="dhPw" type="password" placeholder="③ كلمة سر لحساب ARC (8+ أحرف وأرقام)" style="direction:ltr" autocomplete="new-password">
+      ${dhSel("dhCountry", "c", dhAreas.cv, "dhAreas.cv=this.value;dhAreas.s=null;dhAreas.t=null;dhArea(2,this.value,'s')") || '<div class="muted" style="font-size:12px">تحميل الدول…</div>'}
+      ${dhSel("dhState", "s", dhAreas.sv, "dhAreas.sv=this.value;dhAreas.t=null;dhArea(3,this.value,'t')")}
+      ${dhSel("dhCity", "t", dhAreas.tv, "dhAreas.tv=this.value")}
+      <input id="dhAddr" placeholder="عنوان الشركة" value="Nabatieh, Lebanon">
+      <button onclick="dhRegister()" ${dhBusy ? "disabled" : ""}>④ سجّل حساب iCOOL ARC</button>
+      <div class="muted" style="font-size:11px">تُشفَّر كلمة السر وتُحفظ مشفّرة لتسجيل الدخول التلقائي. قد يحتاج الحساب موافقة فريق Dahua في المنطقة.</div>${msg}</div>`;
+  if (!st.login) return H + `<div class="fd warn" style="font-size:12px">${esc(st.error || "تعذّر تسجيل الدخول")}</div>
+    <div class="row" style="margin-top:6px"><button class="ghost" onclick="dhLoad(homeSid)">↻ إعادة المحاولة</button></div>
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">تغيير كلمة السر المحفوظة</summary>
+      <div class="row" style="margin-top:6px"><input id="dhPw2" type="password" style="direction:ltr" autocomplete="off"><button onclick="dhPass()">حفظ</button></div></details>${msg}`;
+  const devs = d.devices || [];
+  const rows = devs.map((x) => `<div style="border-bottom:1px solid #eee;padding:8px 0">
+      <div class="row" style="justify-content:space-between"><div><b>${esc(x.name || x.sn)}</b> <span class="muted" style="font-size:12px;direction:ltr">${esc(x.sn)}</span></div>
+      <span style="font-size:12px">${x.online ? "🟢 متصل" : "⚪ غير متصل"}${x.active ? "" : " · ⏸ غير مفعّل"}</span></div>
+      <div class="row" style="margin-top:4px;gap:6px">${x.active ? "" : `<button class="ghost" style="padding:2px 10px" onclick="dhActivate('${esc(x.sn)}')">تفعيل</button>`}
+        <button class="ghost" style="padding:2px 10px" onclick="dhSnap('${esc(x.sn)}')">📸 صورة الآن</button></div>
+      ${dhSnaps[x.sn] ? `<img src="${esc(dhSnaps[x.sn])}" style="width:100%;max-width:480px;border-radius:8px;margin-top:6px" alt="">` : ""}</div>`).join("");
+  return H + `<div class="muted" style="font-size:12px">مزوّد الخدمة: iCOOL ARC (${esc(st.email)}) — الأجهزة تبقى في DMSS.</div>
+    ${rows || `<div class="fd" style="font-size:13px;margin-top:6px">لا أجهزة مفوَّضة بعد. في DMSS: الجهاز ← Entrust ← Service Provider Account: <b style="direction:ltr;display:inline-block">${esc(st.email)}</b> ← Next.</div>`}
+    <div class="row" style="margin-top:6px"><button class="ghost" onclick="dhLoad(homeSid)">↻ تحديث</button></div>${msg}`;
 }
-async function dhAdd() {
-  const body = { id: homeSid, op: "add", name: $("dhName").value.trim(), sn: $("dhSn").value.trim(), cat: $("dhCat").value, password: $("dhPwd").value };
-  dhBusy = true; $("dhMsg").textContent = "جارٍ الربط…";
-  try { await apiPost("dahua", body); $("dhPwd").value = ""; await dhLoad(homeSid); }
-  catch (e) { $("dhPwd").value = ""; if ($("dhMsg")) $("dhMsg").innerHTML = `<span style="color:#c33">${esc(e.message)}</span>`; }
-  finally { dhBusy = false; }
+async function dhCode() { dhBusy = true; dhMsg("جارٍ الإرسال…"); try { const r = await apiPost("dahua", { op: "arc-code" }); dhMsg(`أُرسل الرمز إلى ${r.email} — افحص البريد (وSpam).`); } catch (e) { dhMsg(e.message, true); } finally { dhBusy = false; } }
+async function dhRegister() {
+  const body = { op: "arc-register", code: $("dhCodeIn").value.trim(), password: $("dhPw").value, country: $("dhCountry")?.value, state: $("dhState")?.value, city: $("dhCity")?.value, address: $("dhAddr").value.trim() };
+  dhBusy = true; dhMsg("جارٍ التسجيل…");
+  try { await apiPost("dahua", body); $("dhPw").value = ""; await dhLoad(homeSid); } catch (e) { if ($("dhPw")) $("dhPw").value = ""; dhMsg(e.message, true); } finally { dhBusy = false; }
 }
-async function dhForget(sn) {
-  if (!confirm("إزالة الجهاز من هذه الصفحة؟ (لا يُحذف من DoLynk ولا من DMSS)")) return;
-  try { await apiPost("dahua", { id: homeSid, op: "forget", sn }); await dhLoad(homeSid); } catch (e) { alert(e.message); }
-}
+async function dhPass() { try { await apiPost("dahua", { op: "arc-pass", password: $("dhPw2").value }); await dhLoad(homeSid); } catch (e) { dhMsg(e.message, true); } }
+async function dhActivate(sn) { try { await apiPost("dahua", { op: "arc-activate", sns: [sn], on: true }); await dhLoad(homeSid); } catch (e) { dhMsg(e.message, true); } }
+async function dhSnap(sn) { dhMsg("جارٍ التقاط الصورة…"); try { const r = await api(`dahua?op=arc-snap&sn=${encodeURIComponent(sn)}&ch=0`); dhSnaps[sn] = r.url; dhRender(); } catch (e) { dhMsg(e.message, true); } }
 // ---- energy strip: panels, battery, load, grid (EDL) from the inverter ----
 let homeLive = null;
 const HM_IC = {
