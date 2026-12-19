@@ -1289,7 +1289,7 @@ function hmLightsOn(r) {
   return [on, all];
 }
 function renderHome() {
-  const d = homeData;
+  const d = homeData, dhKeep = $("homeDahua");
   if (!d.map) { $("homeBody").innerHTML = `<div class="card"><h3>🏠 خريطة المنزل</h3><div class="muted">لا توجد خريطة لهذا النظام بعد. أرسل مخطط الطوابق ليُرسم.</div></div>`; return; }
   const S = 40;
   const tankSvg = (t) => {
@@ -1346,15 +1346,58 @@ function renderHome() {
     ${(d.heaters || []).length ? `<div class="card"><h3>♨️ المياه الساخنة</h3><div class="hm-tanks">${d.heaters.map(heaterSvg).join("")}</div>${d.heaters.filter((h) => !h.error).map((h) => `<div id="hlog-${h.dev}" style="margin-top:10px"></div>`).join("")}</div>` : ""}
     <div class="hm-floors">${floors}</div>
     ${hmAcsHtml()}
+    <div class="card" id="homeDahua">${dhHtml()}</div>
     <div class="hm-legend" style="margin:-4px 4px 10px"><span>الحرارة:</span>${[15, 18, 21, 24, 26, 29].map((t) => `<i style="background:${hmColor(t)}"></i>${t}°`).join(" ")}</div>
     <div id="homePanel"></div>
 `;
+  if (dhKeep && dhData?.sid === homeSid) $("homeDahua").replaceWith(dhKeep); // keep a half-typed form across the 60 s refresh
   renderHomePanel();
+  if (!dhData || dhData.sid !== homeSid) dhLoad(homeSid);
   for (const h of d.heaters || []) if (!h.error) {
     const day = hlogDay[h.dev], k = `${h.dev}|${day || "today"}`;
     if (hlogCache[k]) hlogDraw(h.dev, hlogCache[k]);
     if (!day || day === hlogCache[`${h.dev}|today`]?.day) hlogLoad(h.dev); else if (!hlogCache[k]) hlogLoad(h.dev, day); // today refreshes with the page
   }
+}
+// ---- Dahua (DoLynk): NVR / VTO attached to this system ----
+let dhData = null, dhBusy = false;
+async function dhLoad(sid) {
+  try { const r = await api(`dahua?op=list&id=${sid}`); dhData = { sid, ...r }; }
+  catch (e) { dhData = { sid, error: e.message, devices: [] }; }
+  if ($("homeDahua") && homeSid === sid) $("homeDahua").innerHTML = dhHtml();
+}
+function dhHtml() {
+  const d = dhData;
+  if (!d) return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3><div class="muted">جارٍ القراءة…</div>';
+  if (d.configured === false) return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3><div class="muted">مفاتيح DoLynk غير مضافة بعد.</div>';
+  const st = (x) => x.error ? `<span class="muted">${esc(x.error)}</span>` : x.deviceExist !== "exist" ? "⚠️ غير موجود في DoLynk" : x.bindStatus === "bind" ? "🟢 مربوط" : "⚪ غير مربوط";
+  const rows = (d.devices || []).map((x) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:6px 0">
+      <div><b>${esc(x.name)}</b> <span class="muted" style="font-size:12px">${esc(x.cat || "")} · ${esc(x.sn)}</span></div>
+      <div class="row"><span style="font-size:12px">${st(x)}</span><button class="ghost" style="padding:2px 8px" onclick="dhForget('${esc(x.sn)}')">✕</button></div></div>`).join("");
+  return `<h3>🎥 كاميرات وجرس الباب (Dahua)</h3>
+    ${d.error ? `<div class="fd warn" style="font-size:12px">${esc(d.error)}</div>` : ""}
+    ${rows || '<div class="muted" style="font-size:13px">لا يوجد جهاز مربوط بعد.</div>'}
+    <details style="margin-top:8px"${rows ? "" : " open"}><summary style="cursor:pointer">➕ ربط جهاز</summary>
+      <div style="display:grid;gap:6px;margin-top:6px;max-width:360px">
+        <input id="dhName" placeholder="الاسم (مثلاً: NVR الفيلا)">
+        <input id="dhSn" placeholder="SN" style="direction:ltr" autocapitalize="characters">
+        <select id="dhCat"><option value="NVR">NVR — مسجّل الكاميرات</option><option value="VTO">VTO — جرس الباب</option><option value="IPC">IPC — كاميرا</option></select>
+        <input id="dhPwd" type="password" placeholder="كلمة سر الجهاز" style="direction:ltr" autocomplete="off">
+        <button onclick="dhAdd()" ${dhBusy ? "disabled" : ""}>ربط</button>
+        <div class="muted" style="font-size:11px">تُشفَّر كلمة السر وتُرسل مباشرة إلى DoLynk، ولا تُحفظ في المنصة.</div>
+        <div id="dhMsg" style="font-size:12px"></div>
+      </div></details>`;
+}
+async function dhAdd() {
+  const body = { id: homeSid, op: "add", name: $("dhName").value.trim(), sn: $("dhSn").value.trim(), cat: $("dhCat").value, password: $("dhPwd").value };
+  dhBusy = true; $("dhMsg").textContent = "جارٍ الربط…";
+  try { await apiPost("dahua", body); $("dhPwd").value = ""; await dhLoad(homeSid); }
+  catch (e) { $("dhPwd").value = ""; if ($("dhMsg")) $("dhMsg").innerHTML = `<span style="color:#c33">${esc(e.message)}</span>`; }
+  finally { dhBusy = false; }
+}
+async function dhForget(sn) {
+  if (!confirm("إزالة الجهاز من هذه الصفحة؟ (لا يُحذف من DoLynk ولا من DMSS)")) return;
+  try { await apiPost("dahua", { id: homeSid, op: "forget", sn }); await dhLoad(homeSid); } catch (e) { alert(e.message); }
 }
 // ---- energy strip: panels, battery, load, grid (EDL) from the inverter ----
 let homeLive = null;
