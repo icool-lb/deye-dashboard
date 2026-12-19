@@ -1397,7 +1397,12 @@ function dhHtml() {
       ${dhSel("dhCity", "t", dhAreas.tv, "dhAreas.tv=this.value")}
       <input id="dhAddr" placeholder="عنوان الشركة" value="Nabatieh, Lebanon">
       <button onclick="dhRegister()" ${dhBusy ? "disabled" : ""}>④ سجّل حساب iCOOL ARC</button>
-      <div class="muted" style="font-size:11px">تُشفَّر كلمة السر وتُحفظ مشفّرة لتسجيل الدخول التلقائي. قد يحتاج الحساب موافقة فريق Dahua في المنطقة.</div>${msg}</div>`;
+      <div class="muted" style="font-size:11px">تُشفَّر كلمة السر وتُحفظ مشفّرة لتسجيل الدخول التلقائي. قد يحتاج الحساب موافقة فريق Dahua في المنطقة.</div></div>
+    <details style="margin-top:10px" open><summary style="cursor:pointer;font-weight:600">لديّ حساب ARC مسجّل مسبقاً</summary>
+      <div style="display:grid;gap:6px;margin-top:6px;max-width:380px">
+        <input id="dhEm" type="email" placeholder="إيميل حساب الـ ARC" style="direction:ltr" autocapitalize="off">
+        <input id="dhPw3" type="password" placeholder="كلمة سر حساب الـ ARC" style="direction:ltr" autocomplete="off">
+        <button onclick="dhLink()">اربط الحساب</button></div></details>${msg}`;
   if (!st.login) return H + `<div class="fd warn" style="font-size:12px">${esc(st.error || "تعذّر تسجيل الدخول")}</div>
     <div class="row" style="margin-top:6px"><button class="ghost" onclick="dhLoad(homeSid)">↻ إعادة المحاولة</button></div>
     <details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">تغيير كلمة السر المحفوظة</summary>
@@ -1419,6 +1424,7 @@ async function dhRegister() {
   dhBusy = true; dhMsg("جارٍ التسجيل…");
   try { await apiPost("dahua", body); $("dhPw").value = ""; await dhLoad(homeSid); } catch (e) { if ($("dhPw")) $("dhPw").value = ""; dhMsg(e.message, true); } finally { dhBusy = false; }
 }
+async function dhLink() { dhMsg("جارٍ الحفظ وتسجيل الدخول…"); try { await apiPost("dahua", { op: "arc-pass", email: $("dhEm").value.trim(), password: $("dhPw3").value }); $("dhPw3").value = ""; await dhLoad(homeSid); } catch (e) { if ($("dhPw3")) $("dhPw3").value = ""; dhMsg(e.message, true); } }
 async function dhPass() { try { await apiPost("dahua", { op: "arc-pass", password: $("dhPw2").value }); await dhLoad(homeSid); } catch (e) { dhMsg(e.message, true); } }
 async function dhActivate(sn) { try { await apiPost("dahua", { op: "arc-activate", sns: [sn], on: true }); await dhLoad(homeSid); } catch (e) { dhMsg(e.message, true); } }
 async function dhSnap(sn) { dhMsg("جارٍ التقاط الصورة…"); try { const r = await api(`dahua?op=arc-snap&sn=${encodeURIComponent(sn)}&ch=0`); dhSnaps[sn] = r.url; dhRender(); } catch (e) { dhMsg(e.message, true); } }
