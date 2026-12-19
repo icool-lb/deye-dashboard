@@ -1669,7 +1669,14 @@ function demoApi(path) {
 // boot
 (async () => {
   await loadStations();
-  const m = location.hash.match(/s=(\d+)/); if (m && stations.length) openStation(m[1]);
+  const h = location.hash, m = h.match(/s=(\d+)/), t = h.match(/[&#]t=([a-z]+)/), go = h.match(/[&#]go=([a-z]+)/);
+  if (m && stations.length) {
+    openStation(m[1]);
+    if (t && document.querySelector(`button[data-t="${t[1]}"]`)) {
+      tab(t[1]);
+      if (go) { let n = 0; const iv = setInterval(() => { const el = $("home" + go[1][0].toUpperCase() + go[1].slice(1)); if (el || ++n > 40) { clearInterval(iv); el?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 500); }
+    }
+  }
 })();
 // ---------- diagnosis · study · Deye reports ----------
 const SEVC = { high: "#d23a2a", med: "#F1471E", low: "#6b7c8c", info: "#0066A7" };
