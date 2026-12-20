@@ -1363,6 +1363,7 @@ function renderHome() {
 let dhData = null, dhBusy = false, dhSnaps = {}, dhAreas = {};
 async function dhLoad(sid) {
   const out = { sid };
+  try { out.iot = await api("dahua?op=devlist"); } catch (e) { out.iotErr = e.message; }
   try { out.st = await api("dahua?op=arc-status"); } catch (e) { out.error = e.message; }
   if (out.st?.login) { try { out.devices = (await api("dahua?op=arc-devices")).devices; } catch (e) { out.error = e.message; } }
   dhData = out; dhRender();
@@ -1380,8 +1381,32 @@ function dhSel(id, slot, val, onch) {
   return `<select id="${id}" onchange="${onch}"><option value="">—</option>${L.map((x) => `<option value="${esc(x.code)}"${x.code === val ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`;
 }
 function dhMsg(t, bad) { const m = $("dhMsg"); if (m) m.innerHTML = `<span style="color:${bad ? "#c33" : "#2a7"}">${esc(t)}</span>`; }
+function dhIotHtml(d) {
+  const devs = d.iot?.devices || [];
+  const rows = devs.map((x) => `<div style="border-bottom:1px solid #eee;padding:8px 0">
+      <div class="row" style="justify-content:space-between"><div><b>${esc(x.name || x.sn)}</b> <span class="muted" style="font-size:12px;direction:ltr">${esc(x.model || "")} · ${esc(x.sn)}</span></div>
+      <span style="font-size:12px">${x.status === "online" ? "🟢 متصل" : "⚪ " + esc(x.status || "")} · ${x.source === "share" ? "🤝 مُشارَك من DMSS" : "🔗 مربوط"}</span></div></div>`).join("");
+  return `${d.iotErr ? `<div class="fd warn" style="font-size:12px">${esc(d.iotErr)}</div>` : ""}
+    ${rows || '<div class="muted" style="font-size:13px">لا أجهزة مُشارَكة بعد.</div>'}
+    <div style="display:grid;gap:6px;margin-top:8px;max-width:380px">
+      <button onclick="dhShare()">🤝 شارك أجهزتي من DMSS مع المنصة</button>
+      <div class="muted" style="font-size:11px">تفتح صفحة Dahua الرسمية: تدخل بحساب DMSS وتختار الأجهزة والصلاحيات. تبقى الأجهزة في DMSS ويمكنك إلغاء المشاركة متى شئت.</div>
+      <button class="ghost" onclick="dhLoad(homeSid)">↻ تحديث القائمة</button></div>`;
+}
+async function dhShare() {
+  const w = window.open("", "_blank");
+  dhMsg("جارٍ إنشاء رابط المشاركة…");
+  try { const r = await api(`dahua?op=share-url&id=${homeSid}`); if (!r.url) throw new Error("لم يصل رابط"); if (w) w.location = r.url; else location.href = r.url; dhMsg("افتح الصفحة، سجّل بحساب DMSS، شارك الأجهزة، ثم عد واضغط تحديث."); }
+  catch (e) { if (w) w.close(); dhMsg(e.message, true); }
+}
 function dhHtml() {
-  const H = '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3>', d = dhData;
+  const d = dhData;
+  if (!d) return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3><div class="muted">جارٍ القراءة…</div>';
+  return '<h3>🎥 كاميرات وجرس الباب (Dahua)</h3>' + dhIotHtml(d) + '<div id="dhMsg" style="font-size:12px;margin-top:4px"></div>'
+    + `<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px" class="muted">حساب iCOOL ARC (للشركة)</summary>${dhArcHtml().replace('<div id="dhMsg" style="font-size:12px;margin-top:4px"></div>', '')}</details>`;
+}
+function dhArcHtml() {
+  const H = '', d = dhData;
   if (!d) return H + '<div class="muted">جارٍ القراءة…</div>';
   if (d.error && !d.st) return H + `<div class="fd warn" style="font-size:12px">${esc(d.error)}</div>`;
   const st = d.st || {};
