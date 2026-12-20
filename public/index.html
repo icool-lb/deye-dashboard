@@ -1432,7 +1432,7 @@ async function dhLive(sn, ch) {
     const r = await api(`dahua?op=hls&sn=${encodeURIComponent(sn)}&ch=${encodeURIComponent(ch)}&st=1`);
     v.innerHTML = `<video src="${esc(r.hls)}" ${r.cover ? `poster="${esc(r.cover)}"` : ""} controls autoplay muted playsinline></video>`;
     const vid = v.querySelector("video");
-    if (!vid.canPlayType("application/vnd.apple.mpegurl")) { const H = await dhHlsLib(); if (H && H.isSupported()) { const h = new H(); h.loadSource(r.hls); h.attachMedia(vid); } }
+    if (!vid.canPlayType("application/vnd.apple.mpegurl")) { const H = await dhHlsLib(); if (H && H.isSupported()) { const h = new H({ lowLatencyMode: true, liveSyncDurationCount: 1, maxBufferLength: 4 }); h.loadSource(r.hls); h.attachMedia(vid); } }
   } catch (e) { v.innerHTML = '<div class="dh-ph">⚠️</div>'; dhMsg(e.message, true); }
 }
 let dhHlsP = null;
