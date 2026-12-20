@@ -1391,7 +1391,21 @@ function dhIotHtml(d) {
     <div style="display:grid;gap:6px;margin-top:8px;max-width:380px">
       <button onclick="dhShare()">🤝 شارك أجهزتي من DMSS مع المنصة</button>
       <div class="muted" style="font-size:11px">تفتح صفحة Dahua الرسمية: تدخل بحساب DMSS وتختار الأجهزة والصلاحيات. تبقى الأجهزة في DMSS ويمكنك إلغاء المشاركة متى شئت.</div>
-      <button class="ghost" onclick="dhLoad(homeSid)">↻ تحديث القائمة</button></div>`;
+      <button class="ghost" onclick="dhLoad(homeSid)">↻ تحديث القائمة</button></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">🔗 ربط مباشر (بعد حذف الجهاز من DMSS)</summary>
+      <div style="display:grid;gap:6px;margin-top:6px;max-width:380px">
+        <input id="dhName" placeholder="الاسم (مثلاً: NVR الفيلا)">
+        <input id="dhSn" placeholder="SN" style="direction:ltr" autocapitalize="characters">
+        <select id="dhCat"><option value="NVR">NVR — مسجّل الكاميرات</option><option value="VTO">VTO — جرس الباب</option><option value="IPC">IPC — كاميرا</option></select>
+        <input id="dhPwd" type="password" placeholder="كلمة سر الجهاز (admin)" style="direction:ltr" autocomplete="off">
+        <button onclick="dhAdd()">ربط مباشر</button>
+        <div class="muted" style="font-size:11px">تُشفَّر كلمة السر (AES256) وتُرسل إلى Dahua ولا تُحفظ في المنصة. الجهاز يجب ألا يكون مربوطاً في DMSS.</div></div></details>`;
+}
+async function dhAdd() {
+  const body = { id: homeSid, op: "add", name: $("dhName").value.trim(), sn: $("dhSn").value.trim(), cat: $("dhCat").value, password: $("dhPwd").value };
+  dhMsg("جارٍ الربط…");
+  try { await apiPost("dahua", body); $("dhPwd").value = ""; dhMsg("تم الربط ✅"); await dhLoad(homeSid); }
+  catch (e) { if ($("dhPwd")) $("dhPwd").value = ""; dhMsg(e.message, true); }
 }
 async function dhShare() {
   const w = window.open("", "_blank");
