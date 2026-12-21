@@ -1392,7 +1392,7 @@ function dhIotHtml(d) {
   const devs = d.iot?.devices || [];
   const rows = devs.map((x) => `<div style="border-bottom:1px solid #eee;padding:8px 0">
       <div class="row" style="justify-content:space-between"><div><b>${esc(x.name || x.sn)}</b> <span class="muted" style="font-size:12px;direction:ltr">${esc(x.model || "")} · ${esc(x.sn)}</span></div>
-      <span style="font-size:12px">${x.status === "online" ? "🟢 متصل" : "⚪ " + esc(x.status || "")} · ${x.source === "share" ? "🤝 مُشارَك من DMSS" : "🔗 مربوط"}</span></div>
+      <span style="font-size:12px">${x.status === "online" ? "🟢 متصل" : "⚪ " + esc(x.status || "")} · ${x.source === "share" ? "🤝 مُشارَك من DMSS" : `🔗 مربوط <button class="ghost" style="padding:1px 6px" onclick="dhUnbind('${esc(x.sn)}')">فكّ</button>`}</span></div>
       <div class="dh-grid">${(x.channels || []).map((c) => { const k = x.sn + ":" + c.id, img = dhSnaps[k];
         return `<div class="dh-cam"><div class="dh-view" id="dhv-${esc(x.sn)}-${esc(c.id)}">${img ? `<img src="${esc(img)}" alt="" onclick="dhSnap('${esc(x.sn)}','${esc(c.id)}')">` : `<div class="dh-ph" onclick="dhSnap('${esc(x.sn)}','${esc(c.id)}')">📸</div>`}</div>
           <div class="dh-cap"><span>${c.status === "online" ? "🟢" : c.status ? "⚪" : ""} ${esc(c.name)}</span>
@@ -1437,6 +1437,10 @@ async function dhLive(sn, ch) {
 }
 let dhHlsP = null;
 function dhHlsLib() { return dhHlsP ||= new Promise((ok) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"; s.onload = () => ok(window.Hls); s.onerror = () => ok(null); document.head.appendChild(s); }); }
+async function dhUnbind(sn) {
+  if (!confirm("فكّ الجهاز من المنصة لتعيده إلى DMSS؟")) return;
+  try { await apiPost("dahua", { op: "unbind", sn }); dhMsg("تم الفك ✅ — أضفه الآن في DMSS بالـ SN أو المسح."); await dhLoad(homeSid); } catch (e) { dhMsg(e.message, true); }
+}
 async function dhShare() {
   const w = window.open("", "_blank");
   dhMsg("جارٍ إنشاء رابط المشاركة…");
