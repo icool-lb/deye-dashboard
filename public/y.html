@@ -48,6 +48,15 @@ h2{margin:0;font-size:17px;color:var(--blue)}h3{margin:0 0 8px;font-size:15px;co
 .tag.login{background:var(--okbg);color:var(--ok)}.tag.open{background:#e6f0f8;color:var(--blue)}.tag.fail{background:var(--badbg);color:var(--bad)}
 details summary{cursor:pointer;font-weight:800;color:var(--blue);font-size:15px}
 .sk{height:120px;border-radius:16px;background:linear-gradient(90deg,#e6edf4,#f3f7fb,#e6edf4);background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:12px}@keyframes sh{to{background-position:-200% 0}}
+.sec{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}.sec h4{margin:0 0 8px;font-size:14px;color:var(--blue)}
+.sens{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:7px;text-align:center}.kpi b{display:block;font-size:16px}.kpi span{font-size:11px;color:var(--muted)}
+.kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}
+table.st{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}table.st th{color:var(--muted);font-weight:700;text-align:center;border-bottom:1px solid var(--line);padding:4px 2px}table.st td{text-align:center;padding:5px 2px;border-bottom:1px dashed var(--line)}
+table.st tr.bad td{background:var(--badbg)}table.st tr.warn td{background:var(--warnbg)}table.st tr.idle td{color:#9aa6b2}
+.par{background:#e6f0f8;color:var(--blue);border-radius:8px;padding:0 5px;font-weight:800;font-size:11px}
+.note{font-size:12px;color:var(--muted);margin-top:6px}.fnd{font-size:12.5px;margin:3px 0}
+.own input,.own select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px;width:100%}.own .g{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr 1fr;gap:4px;align-items:center;margin:4px 0}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 </style>
 </head>
@@ -71,7 +80,9 @@ const ago = (ts) => { const m = Math.round((Date.now() / 1000 - ts) / 60); retur
 async function api(op, extra = {}, post) {
   const ses = store.get() || "";
   const qs = new URLSearchParams({ op, g: G, t: T, ...(post ? {} : { ses, ...extra }) });
-  const r = await fetch("/api/group?" + qs, post ? { method: "POST", headers: { "content-type": "application/json", ...(extra._owner ? { "x-access-code": extra._owner } : {}) }, body: JSON.stringify({ op, g: G, t: T, ses, ...extra, _owner: undefined }) } : {});
+  const oh = extra._owner ? { "x-access-code": extra._owner } : {};
+  if (!post) qs.delete("_owner");
+  const r = await fetch("/api/group?" + qs, post ? { method: "POST", headers: { "content-type": "application/json", ...oh }, body: JSON.stringify({ op, g: G, t: T, ses, ...extra, _owner: undefined }) } : { headers: oh });
   const j = await r.json().catch(() => ({ ok: false, error: "خطأ في الاتصال" }));
   if (j.relogin) { store.set(null); return showLogin(); }
   if (!j.ok) throw new Error(j.error || "خطأ");
@@ -149,7 +160,36 @@ function siteCard(x) {
     <div class="tiles">${grid}${gen}${inv}${temp}${out}${bat}</div>
     <div class="row"><span>☀️ الألواح <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 الاستهلاك <b class="ltr">${x.load ?? "—"} kW</b></span></div>
     ${on && x.runtime ? `<div class="rt">${esc(x.runtime)}</div>` : ""}
+    ${sensHtml(x.id)}
+    <div class="sec" id="pv-${x.id}">${PV[x.id] ? pvHtml(PV[x.id]) : `<h4>☀️ الألواح</h4><div class="muted">جاري الفحص…</div>`}</div>
   </div>`;
+}
+let SENS = [], PV = {}, pvAt = 0;
+function sensHtml(id) {
+  const l = SENS.filter((z) => String(z.site) === String(id)); if (!l.length) return "";
+  return `<div class="sec"><h4>🌡️ حرارة المزارع</h4><div class="sens">${l.map((z) => tile(z.state === "off" ? "off" : z.state === "bad" ? "bad" : "ok", esc(z.name), z.state === "off" ? "غير متصل" : `<span class="ltr">${z.temp ?? "—"}°C</span>`, `${z.hum != null ? `رطوبة <span class="ltr">${z.hum}%</span>` : ""}${z.tmax ? ` · الحد ${z.tmax}°` : ""}${typeof z.battery === "number" && z.battery <= 20 ? " · 🪫" : ""}`)).join("")}</div></div>`;
+}
+const pct = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
+const cls = (r, a = 0.8, b = 0.6) => (r == null ? "" : r >= a ? "ok" : r >= b ? "warn" : "bad");
+function pvHtml(p) {
+  if (p.error) return `<h4>☀️ الألواح</h4><div class="muted">${esc(p.error)}</div>`;
+  const f = p.perf, h = f.health || {}, sx = p.strings;
+  const kp = `<div class="kpis">
+    <div class="kpi"><b class="ltr">${f.todayKwh ?? "—"}</b><span>إنتاج اليوم kWh</span></div>
+    <div class="kpi ${f.curtailed ? "" : cls(f.ratioToday)}"><b>${f.curtailed ? "محدود" : pct(f.ratioToday)}</b><span>من المتوقع حتى الآن${f.expSoFar ? ` (${f.expSoFar})` : ""}</span></div>
+    <div class="kpi"><b class="ltr">${f.gNow ?? "—"}</b><span>الإشعاع الآن W/m²</span></div>
+    <div class="kpi ${f.curtailed ? "" : cls(f.ratioNow)}"><b class="ltr">${f.pvNow ?? "—"} / ${f.expNow ?? "—"}</b><span>الإنتاج / المتوقع kW</span></div>
+    <div class="kpi ${cls(f.yesterday?.pr, 0.72, 0.6)}"><b class="ltr">${f.yesterday?.kwh ?? "—"}</b><span>أمس kWh · PR ${pct(f.yesterday?.pr)}</span></div>
+    <div class="kpi ${cls(h.pr, 0.72, 0.6)}"><b>${pct(h.pr)}</b><span>أداء 30 يوم (PR)${h.soiling != null ? ` · اتساخ ${Math.round(h.soiling)}%` : ""}</span></div></div>`;
+  const notes = (f.curtailed ? `<div class="note">🔋 البطارية ممتلئة والاستهلاك قليل، فالانفرتر يحدّ الإنتاج — هذا طبيعي وليس ضعفاً في الألواح.</div>` : "") + (h.findings || []).map((x) => `<div class="fnd">${x.lvl === "bad" ? "🔴" : x.lvl === "warn" ? "🟠" : x.lvl === "good" ? "🟢" : "🔵"} ${esc(x.t)}</div>`).join("");
+  const inv = sx.inverters.map((v) => `<div style="margin-top:8px"><div class="muted"><b>انفرتر <span class="ltr">${esc(v.sn)}</span></b> · ${v.inputs.filter((i) => i.v >= 50 || i.state === "bad").length} مدخل MPPT · ${v.totalStrings} مجموعة${v.parallel.length ? ` · توازي على PV${v.parallel.join("، PV")}` : ""}</div>
+    <table class="st"><tr><th>المدخل</th><th>المجموعات</th><th>V</th><th>A</th><th>kW</th><th>الحالة</th></tr>${v.inputs.map((i) => `<tr class="${i.state}"><td>PV${i.n}</td><td>${i.strings >= 2 ? `<span class="par">×${i.strings} توازي</span>` : "1"}${i.panels ? `<br><span class="muted">${i.panels} لوح</span>` : ""}</td><td class="ltr">${Math.round(i.v)}</td><td class="ltr">${i.a}</td><td class="ltr">${(i.w / 1000).toFixed(1)}</td><td>${i.state === "ok" ? "✅" : i.state === "bad" ? "🔴" : i.state === "warn" ? "🟠" : "—"}</td></tr>${i.msg && i.state !== "idle" ? `<tr class="${i.state}"><td colspan="6" style="text-align:right">${esc(i.msg)}</td></tr>` : ""}`).join("")}</table></div>`).join("");
+  return `<h4>☀️ الألواح — الإنتاج مقارنة بالإشعاع</h4>${kp}${notes}<div class="sec" style="margin-top:8px"><h4>🔎 فحص مجموعات الألواح</h4>${sx.reason ? `<div class="note">${esc(sx.reason)}</div>` : ""}${inv}</div>`;
+}
+async function loadPv(force) {
+  if (!force && Date.now() - pvAt < 5 * 60e3) return;
+  pvAt = Date.now();
+  try { const j = await api("pv"); if (!j) return; for (const s of j.sites) { PV[s.id] = s; const el = $("pv-" + s.id); if (el) el.innerHTML = pvHtml(s); } } catch (e) { pvAt = 0; }
 }
 async function showDash(first) {
   if (first) app.innerHTML = `<div class="sk"></div><div class="sk"></div><div class="sk"></div>`;
@@ -157,7 +197,8 @@ async function showDash(first) {
   try { j = await api("status", first ? { open: "1" } : {}); } catch (e) { if (first) app.innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn blue" onclick="showDash(true)">إعادة المحاولة</button>`; return; }
   if (!j) return;
   $("hMe").innerHTML = `👤 ${esc(j.me)}<br><button onclick="logout()">خروج</button>`;
-  const all = j.sites.flatMap(issues);
+  SENS = j.sensors || [];
+  const all = j.sites.flatMap(issues).concat(SENS.filter((z) => z.state === "bad").map((z) => `${z.name}: ${z.hot ? "حرارة مرتفعة " + z.temp + "°" : z.cold ? "حرارة منخفضة " + z.temp + "°" : "رطوبة مرتفعة " + z.hum + "%"}`));
   const banner = all.length ? `<div class="banner bad"><span>⚠️</span><div>يوجد ${all.length === 1 ? "تنبيه" : all.length + " تنبيهات"}<ul>${all.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></div>`
     : `<div class="banner ok"><span>✅</span><div>كل المواقع تعمل بشكل طبيعي<div class="muted" style="font-weight:600">آخر فحص ${fmtT(j.at)} · يتحدّث كل دقيقة</div></div></div>`;
   app.innerHTML = banner + j.sites.map(siteCard).join("") +
@@ -165,9 +206,42 @@ async function showDash(first) {
       ${j.tgLink ? `<a class="btn tg" href="${esc(j.tgLink)}" target="_blank" rel="noopener">✈️ فعّل التنبيهات على تلغرام</a>` : `<span class="muted">غير متاح الآن</span>`}</div>
     <div class="card"><h3>📋 سجل الأحداث</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
     <details class="card" id="logBox"><summary>👥 من دخل الصفحة</summary><ul class="list" id="logList" style="margin-top:8px"><li class="muted">…</li></ul></details>
+    <details class="card own" id="ownBox"><summary>⚙️ إدارة iCOOL (للمالك)</summary><div id="ownBody" style="margin-top:8px">
+      <input id="ownCode" type="password" placeholder="رمز منصة iCOOL"><button class="btn blue" style="margin-top:6px" onclick="ownLoad()">فتح الإدارة</button></div></details>
     <footer>iCOOL — COOL YOUR LIFE · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
-  loadEvents(); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
-  clearInterval(timer); timer = setInterval(() => { if (!document.hidden) showDash(false); }, 60e3);
+  loadEvents(); loadPv(first); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("ownBox")?.open) showDash(false); }, 60e3);
+}
+let OWN = null;
+async function ownLoad() {
+  const code = ($("ownCode")?.value || "").trim() || OWN?.code; if (!code) return;
+  $("ownBody").innerHTML = `<div class="muted">جاري التحميل…</div>`;
+  try { const j = await api("tuya-devs", { _owner: code }); OWN = { code, ...j }; ownRender(); } catch (e) { $("ownBody").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+function ownRender() {
+  const o = OWN, opt = (id) => o.sites.map((s) => `<option value="${s.id}" ${String(s.id) === String(id) ? "selected" : ""}>${esc(s.label)}</option>`).join("");
+  const rows = o.devices.map((d) => { const c = o.sensors.find((x) => x.dev === d.id); return `<div class="g" data-dev="${esc(d.id)}">
+    <label style="font-size:12.5px"><input type="checkbox" ${c ? "checked" : ""} style="width:auto"> ${esc(d.name)}<br><span class="muted">${d.temp ?? "—"}° · ${d.hum ?? "—"}% · ${d.online ? "متصل" : "غير متصل"}</span></label>
+    <input placeholder="اسم المزرعة" value="${esc(c?.name || d.name)}"><select>${opt(c?.site || d.acct)}</select>
+    <input type="number" placeholder="أدنى°" value="${c?.tmin ?? ""}"><input type="number" placeholder="أعلى°" value="${c?.tmax ?? ""}"></div>`; }).join("");
+  const lay = (PV && Object.values(PV)) || [];
+  const layHtml = lay.filter((p) => p.strings).map((p) => `<div style="margin-top:8px"><b>${esc(p.label)}</b>${p.strings.inverters.map((v) => `<div class="muted ltr" style="text-align:right">${esc(v.sn)}</div>${v.inputs.map((i) => `<div class="g" style="grid-template-columns:1fr 1fr 1fr" data-sn="${esc(v.sn)}" data-n="${i.n}"><span>PV${i.n} (${Math.round(i.v)}V)</span><input type="number" min="1" max="4" placeholder="مجموعات" value="${(o.layout[v.sn] || {})[i.n]?.s ?? ""}"><input type="number" min="4" max="40" placeholder="ألواح/مجموعة" value="${(o.layout[v.sn] || {})[i.n]?.p ?? ""}"></div>`).join("")}`).join("")}</div>`).join("");
+  $("ownBody").innerHTML = `<h4>🌡️ حساسات الحرارة والرطوبة (Tuya)</h4>
+    ${o.devices.length ? `<div class="muted">اختر الحساس، اكتب اسم المزرعة، الموقع، وحدود الإنذار (اختياري).</div><div class="g muted" style="font-size:11px"><span>الحساس</span><span>الاسم</span><span>الموقع</span><span>أدنى°</span><span>أعلى°</span></div>${rows}
+    <div class="g" style="grid-template-columns:1fr 1fr"><span class="muted">حد الرطوبة الأعلى % (لكل الحساسات)</span><input id="ownH" type="number" value="${o.sensors.find((x) => x.hmax)?.hmax ?? ""}"></div>
+    <button class="btn" onclick="ownSaveSens()">حفظ الحساسات</button>` : `<div class="note">لا يوجد حساس حرارة/رطوبة على حساب Smart Life مربوط بمواقع ياسين. اربط حساب Smart Life الخاص بالمزارع بأحد المواقع (من منصة Deye ← تبويب المنزل ← Smart Life) ثم أضف الحساسات في التطبيق، وارجع هنا.</div>`}
+    <div class="sec"><h4>🔌 توزيع مجموعات الألواح (اختياري)</h4><div class="note">المنصة تستنتج التوازي من التيار تلقائياً. إن أردت التثبيت يدوياً أدخل عدد المجموعات على كل مدخل وعدد الألواح بالمجموعة.</div>${layHtml || `<div class="note">افتح الصفحة نهاراً لتظهر المداخل.</div>`}
+    ${layHtml ? `<button class="btn blue" style="margin-top:8px" onclick="ownSaveLay()">حفظ التوزيع</button>` : ""}</div><div id="ownMsg"></div>`;
+}
+async function ownSaveSens() {
+  const h = $("ownH")?.value;
+  const sensors = [...document.querySelectorAll("#ownBody .g[data-dev]")].filter((r) => r.querySelector("input[type=checkbox]").checked).map((r) => { const i = r.querySelectorAll("input"), sel = r.querySelector("select"); return { dev: r.dataset.dev, name: i[1].value.trim(), site: sel.value, tmin: i[2].value, tmax: i[3].value, hmax: h }; });
+  try { const j = await api("sensors-save", { sensors, _owner: OWN.code }, true); OWN.sensors = j.sensors; $("ownMsg").innerHTML = `<div class="banner ok">✅ تم حفظ ${j.sensors.length} حساس</div>`; showDash(false); } catch (e) { $("ownMsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function ownSaveLay() {
+  const layout = {};
+  for (const r of document.querySelectorAll("#ownBody .g[data-sn]")) { const i = r.querySelectorAll("input"); if (i[0].value || i[1].value) (layout[r.dataset.sn] ||= {})[r.dataset.n] = { s: i[0].value, p: i[1].value }; }
+  try { const j = await api("layout-save", { layout, _owner: OWN.code }, true); OWN.layout = j.layout; $("ownMsg").innerHTML = `<div class="banner ok">✅ تم حفظ التوزيع</div>`; loadPv(true); } catch (e) { $("ownMsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 async function loadEvents() {
   try { const j = await api("events"); if (!j) return; $("evList").innerHTML = j.events.length ? j.events.slice(0, 40).map((e) => `<li><span class="tm">${fmtD(e.at)}</span><span class="tx"><b>${esc(e.site)}</b> — ${esc(e.text)}</span></li>`).join("") : `<li class="muted">لا توجد أحداث مسجّلة بعد — تُسجَّل هنا كل تنبيهات المواقع.</li>`; } catch (e) {}
