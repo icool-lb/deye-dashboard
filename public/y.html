@@ -155,7 +155,7 @@ function issues(x) {
 function siteCard(x) {
   if (!x.ok) return `<div class="card"><div class="site-h"><span class="dot" style="background:#aab4be"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div></div><div class="err">${esc(x.error)}</div></div>`;
   const on = x.online, dot = !on ? "#aab4be" : issues(x).length ? "var(--bad)" : "var(--ok)";
-  const grid = x.gridIsGen ? "" : tile(!on ? "off" : x.gridOn ? "ok" : "warn", "⚡ كهرباء الدولة", x.gridOn ? "موجودة" : "مقطوعة", x.gridOn && x.grid ? kW(x.grid) : "");
+  const grid = x.gridIsGen ? "" : x.noGrid ? tile("bad", "⚡ كهرباء الدولة", "غير متاح", "لا يوجد اشتراك دولة بالموقع") : tile(!on ? "off" : x.gridOn ? "ok" : "warn", "⚡ كهرباء الدولة", x.gridOn ? "موجودة" : "مقطوعة", x.gridOn && x.grid ? kW(x.grid) : "");
   const gen = tile(!on ? "off" : x.genOn || (x.gridIsGen && x.gridOn) ? "warn" : "", "🛠️ المولد", (x.genOn || (x.gridIsGen && x.gridOn)) ? "يعمل" : "متوقف", x.genOn && x.gen ? kW(x.gen) : "");
   const inv = tile(!on ? "off" : x.faults.length ? "bad" : "ok", "🔧 الانفرتر", !on ? "غير متصل" : x.faults.length ? "عطل" : "سليم", x.faults.length ? esc(x.faults.join("، ")) : `${x.inverters.length} انفرتر`);
   const hot = x.hotInv || x.hotBat;
@@ -179,7 +179,7 @@ function cntHtml(x) {
   const c = x.counters, L = x.links; if (!c) return "";
   const t = c.today, m = c.month;
   return `<div class="sec"><h4>📊 اليوم · هذا الشهر</h4><div class="kpis">
-    ${x.gridIsGen ? "" : `<div class="kpi"><b>${hrs(t.gridH)}</b><span>⚡ الدولة اليوم · الشهر ${hrs(m.gridH)}</span></div>`}
+    ${x.gridIsGen || x.noGrid ? "" : `<div class="kpi"><b>${hrs(t.gridH)}</b><span>⚡ الدولة اليوم · الشهر ${hrs(m.gridH)}</span></div>`}
     <div class="kpi ${t.genH > 0 ? "warn" : ""}"><b>${hrs(t.genH)}</b><span>🛠️ المولد اليوم${t.starts ? ` · ${t.starts} تشغيل` : ""} · الشهر ${hrs(m.genH)}</span></div>
     <div class="kpi"><b class="ltr">${t.liters} L</b><span>⛽ مازوت اليوم ≈ $${t.usd} · الشهر ${m.liters} L ≈ $${m.usd}</span></div>
     <div class="kpi ${t.outMin > 0 ? "bad" : "ok"}"><b>${t.outMin ? t.outMin + " د" : "0"}</b><span>💡 انقطاع عن الأحمال اليوم${t.outs ? ` (${t.outs} مرة)` : ""} · الشهر ${m.outMin} د</span></div>
@@ -258,7 +258,7 @@ function projCard(x) {
   const sens = SENS.filter((z) => String(z.site) === String(x.id) && z.temp != null);
   return `<div class="card proj" onclick="go('${x.id}')">
     <div class="site-h"><span class="dot" style="background:${dot}"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="muted">${x.ts ? ago(x.ts) : ""}</span><span class="chev">‹</span></div>
-    <div class="pcs">${x.gridIsGen ? "" : chip(!on ? "" : x.gridOn ? "ok" : "warn", `⚡ ${x.gridOn ? "الدولة موجودة" : "الدولة مقطوعة"}`)}${chip(genOn ? "warn" : "", `🛠️ المولد ${genOn ? "يعمل" : "متوقف"}`)}${chip(!on ? "" : x.faults.length ? "bad" : "ok", `🔧 ${!on ? "غير متصل" : x.faults.length ? "عطل" : "سليم"}`)}${chip(!on ? "" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", `🔋 ${x.soc ?? "—"}%`)}${chip(x.hotInv || x.hotBat ? "bad" : "", `🌡️ الانفرتر ${x.invTemp != null ? Math.round(x.invTemp) + "°" : "—"}`)}${sens.map((z) => chip(z.state === "bad" ? "bad" : "", `🐔 ${esc(z.name)} ${z.temp}°`)).join("")}</div>
+    <div class="pcs">${x.gridIsGen ? "" : x.noGrid ? chip("bad", "⚡ الدولة غير متاحة") : chip(!on ? "" : x.gridOn ? "ok" : "warn", `⚡ ${x.gridOn ? "الدولة موجودة" : "الدولة مقطوعة"}`)}${chip(genOn ? "warn" : "", `🛠️ المولد ${genOn ? "يعمل" : "متوقف"}`)}${chip(!on ? "" : x.faults.length ? "bad" : "ok", `🔧 ${!on ? "غير متصل" : x.faults.length ? "عطل" : "سليم"}`)}${chip(!on ? "" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", `🔋 ${x.soc ?? "—"}%`)}${chip(x.hotInv || x.hotBat ? "bad" : "", `🌡️ الانفرتر ${x.invTemp != null ? Math.round(x.invTemp) + "°" : "—"}`)}${sens.map((z) => chip(z.state === "bad" ? "bad" : "", `🐔 ${esc(z.name)} ${z.temp}°`)).join("")}</div>
     <div class="row" style="margin-top:6px"><span>☀️ <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 <b class="ltr">${x.load ?? "—"} kW</b></span>${WXS(x.id)?.storm?.level ? `<span style="color:var(--bad);font-weight:800">⚡ برق متوقع</span>` : ""}</div>
     ${iss.length ? `<div class="pi">${iss.map((t) => "• " + esc(t.replace(x.label + ": ", ""))).join("<br>")}</div>` : ""}
   </div>`;
