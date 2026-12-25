@@ -160,11 +160,34 @@ function siteCard(x) {
     <div class="tiles">${grid}${gen}${inv}${temp}${out}${bat}</div>
     <div class="row"><span>☀️ الألواح <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 الاستهلاك <b class="ltr">${x.load ?? "—"} kW</b></span></div>
     ${on && x.runtime ? `<div class="rt">${esc(x.runtime)}</div>` : ""}
+    ${cntHtml(x)}
     ${sensHtml(x.id)}
     <div class="sec" id="pv-${x.id}">${PV[x.id] ? pvHtml(PV[x.id]) : `<h4>☀️ الألواح</h4><div class="muted">جاري الفحص…</div>`}</div>
   </div>`;
 }
 let SENS = [], PV = {}, pvAt = 0;
+const hrs = (h) => (h == null ? "—" : h < 1 ? Math.round(h * 60) + " د" : (Math.round(h * 10) / 10) + " س");
+function cntHtml(x) {
+  const c = x.counters, L = x.links; if (!c) return "";
+  const t = c.today, m = c.month;
+  return `<div class="sec"><h4>📊 اليوم · هذا الشهر</h4><div class="kpis">
+    ${x.gridIsGen ? "" : `<div class="kpi"><b>${hrs(t.gridH)}</b><span>⚡ الدولة اليوم · الشهر ${hrs(m.gridH)}</span></div>`}
+    <div class="kpi ${t.genH > 0 ? "warn" : ""}"><b>${hrs(t.genH)}</b><span>🛠️ المولد اليوم${t.starts ? ` · ${t.starts} تشغيل` : ""} · الشهر ${hrs(m.genH)}</span></div>
+    <div class="kpi"><b class="ltr">${t.liters} L</b><span>⛽ مازوت اليوم ≈ $${t.usd} · الشهر ${m.liters} L ≈ $${m.usd}</span></div>
+    <div class="kpi ${t.outMin > 0 ? "bad" : "ok"}"><b>${t.outMin ? t.outMin + " د" : "0"}</b><span>💡 انقطاع عن الأحمال اليوم${t.outs ? ` (${t.outs} مرة)` : ""} · الشهر ${m.outMin} د</span></div>
+    <div class="kpi"><b class="ltr">${m.pvKwh}</b><span>☀️ إنتاج الشهر kWh</span></div>
+    <div class="kpi ok"><b class="ltr">$${m.savedUsd}</b><span>💰 وفّرت الألواح هذا الشهر ≈ ${m.savedL} L مازوت</span></div></div>
+    <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "00" ? `العدّادات تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report)}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow)}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
+}
+let WX = null;
+async function loadWx() {
+  try { if (!WX) WX = await api("wx"); if (!WX) return; const el = $("wxBox"); if (!el) return;
+    const dn = (d) => new Intl.DateTimeFormat("ar-LB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(d + "T12:00:00"));
+    el.innerHTML = `<h3>🌤️ الطقس عند المزارع</h3>${(WX.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
+    <ul class="list">${WX.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? " · ⛈️ عاصفة رعدية" : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
+  } catch (e) {}
+}
 function sensHtml(id) {
   const l = SENS.filter((z) => String(z.site) === String(id)); if (!l.length) return "";
   return `<div class="sec"><h4>🌡️ حرارة المزارع</h4><div class="sens">${l.map((z) => tile(z.state === "off" ? "off" : z.state === "bad" ? "bad" : "ok", esc(z.name), z.state === "off" ? "غير متصل" : `<span class="ltr">${z.temp ?? "—"}°C</span>`, `${z.hum != null ? `رطوبة <span class="ltr">${z.hum}%</span>` : ""}${z.tmax ? ` · الحد ${z.tmax}°` : ""}${typeof z.battery === "number" && z.battery <= 20 ? " · 🪫" : ""}`)).join("")}</div></div>`;
@@ -202,14 +225,15 @@ async function showDash(first) {
   const banner = all.length ? `<div class="banner bad"><span>⚠️</span><div>يوجد ${all.length === 1 ? "تنبيه" : all.length + " تنبيهات"}<ul>${all.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></div>`
     : `<div class="banner ok"><span>✅</span><div>كل المواقع تعمل بشكل طبيعي<div class="muted" style="font-weight:600">آخر فحص ${fmtT(j.at)} · يتحدّث كل دقيقة</div></div></div>`;
   app.innerHTML = banner + j.sites.map(siteCard).join("") +
-    `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · انقطاع التيار عن المزرعة — تصل فوراً لكل المواقع.</p>
+    `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · حمل مرتفع · انقطاع التيار عن المزرعة ومدّته · مجموعة ألواح متوقفة · حرارة الهنغارات — تصل فوراً لكل المواقع.</p>
       ${j.tgLink ? `<a class="btn tg" href="${esc(j.tgLink)}" target="_blank" rel="noopener">✈️ فعّل التنبيهات على تلغرام</a>` : `<span class="muted">غير متاح الآن</span>`}</div>
+    <div class="card" id="wxBox"><h3>🌤️ الطقس عند المزارع</h3><div class="muted">…</div></div>
     <div class="card"><h3>📋 سجل الأحداث</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
     <details class="card" id="logBox"><summary>👥 من دخل الصفحة</summary><ul class="list" id="logList" style="margin-top:8px"><li class="muted">…</li></ul></details>
     <details class="card own" id="ownBox"><summary>⚙️ إدارة iCOOL (للمالك)</summary><div id="ownBody" style="margin-top:8px">
       <input id="ownCode" type="password" placeholder="رمز منصة iCOOL"><button class="btn blue" style="margin-top:6px" onclick="ownLoad()">فتح الإدارة</button></div></details>
     <footer><img src="/logo-full.png" alt="iCOOL" style="height:30px;vertical-align:middle;opacity:.85"><br>المراقبة والصيانة من iCOOL · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
-  loadEvents(); loadPv(first); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
+  loadEvents(); loadPv(first); loadWx(); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
   clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("ownBox")?.open) showDash(false); }, 60e3);
 }
 let OWN = null;
@@ -230,6 +254,7 @@ function ownRender() {
     ${o.devices.length ? `<div class="muted">اختر الحساس، اكتب اسم المزرعة، الموقع، وحدود الإنذار (اختياري).</div><div class="g muted" style="font-size:11px"><span>الحساس</span><span>الاسم</span><span>الموقع</span><span>أدنى°</span><span>أعلى°</span></div>${rows}
     <div class="g" style="grid-template-columns:1fr 1fr"><span class="muted">حد الرطوبة الأعلى % (لكل الحساسات)</span><input id="ownH" type="number" value="${o.sensors.find((x) => x.hmax)?.hmax ?? ""}"></div>
     <button class="btn" onclick="ownSaveSens()">حفظ الحساسات</button>` : `<div class="note">لا يوجد حساس حرارة/رطوبة على حساب Smart Life مربوط بمواقع ياسين. اربط حساب Smart Life الخاص بالمزارع بأحد المواقع (من منصة Deye ← تبويب المنزل ← Smart Life) ثم أضف الحساسات في التطبيق، وارجع هنا.</div>`}
+    <div class="sec"><h4>⛽ حساب المازوت</h4><div class="g" style="grid-template-columns:1fr 1fr 1fr"><span class="muted">سعر الليتر $ / ليتر لكل kWh</span><input id="fuP" type="number" step="0.01" value="${o.fuel?.price ?? 1}"><input id="fuL" type="number" step="0.01" value="${o.fuel?.lPerKwh ?? 0.3}"></div><button class="btn blue" onclick="ownSaveFuel()">حفظ</button></div>
     <div class="sec"><h4>🔌 توزيع مجموعات الألواح (اختياري)</h4><div class="note">المنصة تستنتج التوازي من التيار تلقائياً. إن أردت التثبيت يدوياً أدخل عدد المجموعات على كل مدخل وعدد الألواح بالمجموعة.</div>${layHtml || `<div class="note">افتح الصفحة نهاراً لتظهر المداخل.</div>`}
     ${layHtml ? `<button class="btn blue" style="margin-top:8px" onclick="ownSaveLay()">حفظ التوزيع</button>` : ""}</div><div id="ownMsg"></div>`;
 }
@@ -237,6 +262,9 @@ async function ownSaveSens() {
   const h = $("ownH")?.value;
   const sensors = [...document.querySelectorAll("#ownBody .g[data-dev]")].filter((r) => r.querySelector("input[type=checkbox]").checked).map((r) => { const i = r.querySelectorAll("input"), sel = r.querySelector("select"); return { dev: r.dataset.dev, name: i[1].value.trim(), site: sel.value, tmin: i[2].value, tmax: i[3].value, hmax: h }; });
   try { const j = await api("sensors-save", { sensors, _owner: OWN.code }, true); OWN.sensors = j.sensors; $("ownMsg").innerHTML = `<div class="banner ok">✅ تم حفظ ${j.sensors.length} حساس</div>`; showDash(false); } catch (e) { $("ownMsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function ownSaveFuel() {
+  try { await api("fuel-save", { price: $("fuP").value, lPerKwh: $("fuL").value, _owner: OWN.code }, true); $("ownMsg").innerHTML = `<div class="banner ok">✅ تم الحفظ</div>`; } catch (e) { $("ownMsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 async function ownSaveLay() {
   const layout = {};
