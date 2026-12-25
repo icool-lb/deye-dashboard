@@ -63,7 +63,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 <body>
 <header>
   <img src="/yasine-logo.png" alt="Yasine Chicken" style="height:58px">
-  <div class="t"><b id="hTitle">ياسين تشيكن</b><span>مراقبة الطاقة — المزارع والمفقس</span></div>
+  <div class="t"><b id="hTitle">ياسين تشيكن</b><span>مراقبة الطاقة</span></div>
   <div class="me" id="hMe"></div>
   <img src="/logo-full.png" alt="iCOOL" class="icl" onerror="this.src='/icool-logo.png'">
 </header>
@@ -178,7 +178,7 @@ function cntHtml(x) {
     <div class="kpi ${t.outMin > 0 ? "bad" : "ok"}"><b>${t.outMin ? t.outMin + " د" : "0"}</b><span>💡 انقطاع عن الأحمال اليوم${t.outs ? ` (${t.outs} مرة)` : ""} · الشهر ${m.outMin} د</span></div>
     <div class="kpi"><b class="ltr">${m.pvKwh}</b><span>☀️ إنتاج الشهر kWh</span></div>
     <div class="kpi ok"><b class="ltr">$${m.savedUsd}</b><span>💰 وفّرت الألواح هذا الشهر ≈ ${m.savedL} L مازوت</span></div></div>
-    <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "00" ? `العدّادات تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
+    <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "01" ? `ساعات المولد والدولة والمازوت تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report)}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow)}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
 }
 let WX = null;
