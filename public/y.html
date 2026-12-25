@@ -58,6 +58,11 @@ table.st tr.bad td{background:var(--badbg)}table.st tr.warn td{background:var(--
 .note{font-size:12px;color:var(--muted);margin-top:6px}.fnd{font-size:12.5px;margin:3px 0}
 .own input,.own select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px;width:100%}.own .g{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr 1fr;gap:4px;align-items:center;margin:4px 0}
 .chipsw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.wtab{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.wtab.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.proj{cursor:pointer}.proj:active{transform:scale(.99)}.chev{font-size:26px;color:var(--muted);line-height:1;margin-inline-start:4px}
+.pcs{display:flex;flex-wrap:wrap;gap:6px}.pc{font-size:12.5px;font-weight:700;border-radius:20px;padding:4px 10px;background:var(--panel);border:1px solid var(--line)}
+.pc.ok{background:var(--okbg);color:var(--ok);border-color:#bfe6d0}.pc.warn{background:var(--warnbg);color:var(--warn);border-color:#f1d9a8}.pc.bad{background:var(--badbg);color:var(--bad);border-color:#f3c2bd}
+.pi{margin-top:8px;font-size:13px;color:var(--bad);font-weight:700}
+.back{border:0;background:none;color:var(--blue);font:inherit;font-weight:800;font-size:15px;padding:4px 2px 10px;cursor:pointer}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 </style>
 </head>
@@ -183,15 +188,20 @@ function cntHtml(x) {
     <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "01" ? `ساعات المولد والدولة والمازوت تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report)}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow)}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
 }
-let WX = null, WXI = 0;
-async function loadWx() {
-  try { if (!WX) WX = await api("wx"); if (!WX) return; const el = $("wxBox"); if (!el) return;
+let WX = null, WXAT = 0;
+const WXS = (id) => WX && WX.sites.find((w) => String(w.id) === String(id));
+async function loadWx(id) {
+  try {
+    if (!WX || Date.now() - WXAT > 20 * 60e3) { WX = await api("wx"); WXAT = Date.now(); if (!WX) return; if (!curSite()) { render(); return; } }
+    const el = $("wxBox"); if (!el || !id) return;
+    const w = WXS(id); if (!w) return;
     const dn = (d) => new Intl.DateTimeFormat("ar-LB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(d + "T12:00:00"));
-    const w = WX.sites[WXI] || WX.sites[0];
-    el.innerHTML = `<h3>🌤️ الطقس حسب الموقع</h3><div class="chipsw">${WX.sites.map((x, i) => `<button class="wtab ${i === WXI ? "on" : ""}" onclick="WXI=${i};loadWx()">${esc(x.label)}</button>`).join("")}</div>
-    ${w.error ? `<div class="muted">${esc(w.error)}</div>` : ""}${w.approx ? `<div class="note">موقع هذا النظام غير محدد بدقة — الطقس تقريبي.</div>` : ""}
+    const st = w.storm || {}, thunderDays = w.days.filter((d) => d.thunderH > 0);
+    const lt = st.level ? `<div class="banner bad" style="font-size:14px"><span>⚡</span><div>تنبيه برق: عاصفة رعدية ${st.startsIn != null ? (st.startsIn <= 0 ? "الآن" : "خلال " + st.startsIn + " ساعة") : "خلال الساعات القادمة"}${st.hail ? " مع احتمال برد" : ""}${st.gustMax >= 50 ? ` · رياح ${Math.round(st.gustMax)} كم/س` : ""}<div style="font-weight:600;font-size:12.5px">افصل الأجهزة الحساسة وقت البرق، ولا تلمس الألواح أو الكابلات الخارجية.</div></div></div>`
+      : `<div class="banner ok" style="font-size:14px"><span>⚡</span><div>لا برق متوقع خلال 12 ساعة${thunderDays.length ? `<div style="font-weight:600;font-size:12.5px">عواصف رعدية متوقعة: ${thunderDays.map((d) => dn(d.date)).join("، ")}</div>` : ""}</div></div>`;
+    el.innerHTML = `<h3>🌤️ الطقس والبرق — ${esc(w.label)}</h3>${lt}${w.approx ? `<div class="note">موقع هذا النظام غير محدد بدقة — الطقس تقريبي.</div>` : ""}
     ${(w.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" || a.sev === "high" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
-    <ul class="list">${w.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? " · ⛈️ عاصفة رعدية" : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
+    <ul class="list">${w.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? ` · ⛈️ عاصفة رعدية${d.thunderAt ? " " + d.thunderAt : ""}` : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
   } catch (e) {}
 }
 function sensHtml(id) {
@@ -220,27 +230,73 @@ async function loadPv(force) {
   pvAt = Date.now();
   try { const j = await api("pv"); if (!j) return; for (const s of j.sites) { PV[s.id] = s; const el = $("pv-" + s.id); if (el) el.innerHTML = pvHtml(s); } } catch (e) { pvAt = 0; }
 }
+let LAST = null, EVENTS = null;
+const curSite = () => { const m = /s=(\d+)/.exec(location.hash); return m ? m[1] : null; };
+function go(id) { location.hash = id ? "s=" + id : ""; }
+window.addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 async function showDash(first) {
   if (first) app.innerHTML = `<div class="sk"></div><div class="sk"></div><div class="sk"></div>`;
   let j;
   try { j = await api("status", first ? { open: "1" } : {}); } catch (e) { if (first) app.innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn blue" onclick="showDash(true)">إعادة المحاولة</button>`; return; }
   if (!j) return;
+  LAST = j; SENS = j.sensors || [];
   $("hMe").innerHTML = `👤 ${esc(j.me)}<br><button onclick="logout()">خروج</button>`;
-  SENS = j.sensors || [];
-  const all = j.sites.flatMap(issues).concat(SENS.filter((z) => z.state === "bad").map((z) => `${z.name}: ${z.hot ? "حرارة مرتفعة " + z.temp + "°" : z.cold ? "حرارة منخفضة " + z.temp + "°" : "رطوبة مرتفعة " + z.hum + "%"}`));
-  const banner = all.length ? `<div class="banner bad"><span>⚠️</span><div>يوجد ${all.length === 1 ? "تنبيه" : all.length + " تنبيهات"}<ul>${all.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></div>`
-    : `<div class="banner ok"><span>✅</span><div>كل المواقع تعمل بشكل طبيعي<div class="muted" style="font-weight:600">آخر فحص ${fmtT(j.at)} · يتحدّث كل دقيقة</div></div></div>`;
-  app.innerHTML = banner + j.sites.map(siteCard).join("") +
-    `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · حمل مرتفع · انقطاع التيار عن المزرعة ومدّته · مجموعة ألواح متوقفة · حرارة الهنغارات — تصل فوراً لكل المواقع.</p>
+  render(first);
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("ownBox")?.open && !document.activeElement?.matches?.("input")) showDash(false); }, 60e3);
+}
+const sensIssues = (id) => SENS.filter((z) => z.state === "bad" && (id == null || String(z.site) === String(id))).map((z) => `${z.name}: ${z.hot ? "حرارة مرتفعة " + z.temp + "°" : z.cold ? "حرارة منخفضة " + z.temp + "°" : "رطوبة مرتفعة " + z.hum + "%"}`);
+function banner(list, at) {
+  return list.length ? `<div class="banner bad"><span>⚠️</span><div>يوجد ${list.length === 1 ? "تنبيه" : list.length + " تنبيهات"}<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>`
+    : `<div class="banner ok"><span>✅</span><div>${curSite() ? "الموقع يعمل بشكل طبيعي" : "كل المواقع تعمل بشكل طبيعي"}<div class="muted" style="font-weight:600">آخر فحص ${fmtT(at)} · يتحدّث كل دقيقة</div></div></div>`;
+}
+function chip(cls, t) { return `<span class="pc ${cls}">${t}</span>`; }
+function projCard(x) {
+  const iss = issues(x).concat(sensIssues(x.id));
+  if (!x.ok) return `<div class="card proj" onclick="go('${x.id}')"><div class="site-h"><span class="dot" style="background:#aab4be"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="chev">‹</span></div><div class="err">${esc(x.error)}</div></div>`;
+  const on = x.online, dot = !on ? "#aab4be" : iss.length ? "var(--bad)" : "var(--ok)";
+  const genOn = x.genOn || (x.gridIsGen && x.gridOn);
+  const sens = SENS.filter((z) => String(z.site) === String(x.id) && z.temp != null);
+  return `<div class="card proj" onclick="go('${x.id}')">
+    <div class="site-h"><span class="dot" style="background:${dot}"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="muted">${x.ts ? ago(x.ts) : ""}</span><span class="chev">‹</span></div>
+    <div class="pcs">${x.gridIsGen ? "" : chip(!on ? "" : x.gridOn ? "ok" : "warn", `⚡ ${x.gridOn ? "الدولة موجودة" : "الدولة مقطوعة"}`)}${chip(genOn ? "warn" : "", `🛠️ المولد ${genOn ? "يعمل" : "متوقف"}`)}${chip(!on ? "" : x.faults.length ? "bad" : "ok", `🔧 ${!on ? "غير متصل" : x.faults.length ? "عطل" : "سليم"}`)}${chip(!on ? "" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", `🔋 ${x.soc ?? "—"}%`)}${chip(x.hotInv || x.hotBat ? "bad" : "", `🌡️ ${x.invTemp != null ? Math.round(x.invTemp) + "°" : "—"}`)}${sens.map((z) => chip(z.state === "bad" ? "bad" : "", `🐔 ${esc(z.name)} ${z.temp}°`)).join("")}</div>
+    <div class="row" style="margin-top:6px"><span>☀️ <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 <b class="ltr">${x.load ?? "—"} kW</b></span>${WXS(x.id)?.storm?.level ? `<span style="color:var(--bad);font-weight:800">⚡ برق متوقع</span>` : ""}</div>
+    ${iss.length ? `<div class="pi">${iss.map((t) => "• " + esc(t.replace(x.label + ": ", ""))).join("<br>")}</div>` : ""}
+  </div>`;
+}
+function render(first) {
+  const j = LAST; if (!j) return;
+  const id = curSite(), x = id && j.sites.find((s) => String(s.id) === id);
+  if (x) {
+    app.innerHTML = `<button class="back" onclick="go('')">→ كل المشاريع</button>` + banner(issues(x).concat(sensIssues(x.id)), j.at) + siteCard(x) +
+      `<div class="card" id="wxBox"><h3>🌤️ الطقس والبرق — ${esc(x.label)}</h3><div class="muted">…</div></div>
+      <div class="card"><h3>📍 موقع المشروع</h3>${x.lat ? `<div class="muted ltr" style="text-align:right">${x.lat.toFixed(5)}, ${x.lng.toFixed(5)} · <a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank">فتح على الخريطة</a></div>
+        <label class="muted">أرسل الموقع إلى رقم واتساب</label><input class="in ltr" id="waNum" type="tel" inputmode="tel" placeholder="مثال 03 123 456" value="${esc(waSaved())}" style="font-size:16px">
+        <button class="btn" style="background:#25D366;width:100%" onclick="shareLoc('${x.id}')">🟢 أرسل الموقع على واتساب</button>
+        <div class="note">اتركه فارغاً لتختار جهة الاتصال من واتساب.</div>` : `<div class="muted">موقع النظام غير محدد.</div>`}</div>
+      <div class="card"><h3>📋 أحداث ${esc(x.label)}</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
+      <footer>المراقبة والصيانة من iCOOL · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
+    loadEvents(x.label); loadPv(false); loadWx(x.id);
+    return;
+  }
+  const all = j.sites.flatMap(issues).concat(sensIssues(null));
+  app.innerHTML = banner(all, j.at) + `<div class="muted" style="margin:-4px 4px 8px">اضغط على أي مشروع لتفاصيله الكاملة والطقس والغرفة 3D.</div>` + j.sites.map(projCard).join("") +
+    `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · حمل مرتفع · انقطاع التيار عن المزرعة ومدّته · مجموعة ألواح متوقفة · حرارة الهنغارات · عواصف وبرق — تصل فوراً لكل المواقع.</p>
       ${j.tgLink ? `<a class="btn tg" href="${esc(j.tgLink)}" target="_blank" rel="noopener">✈️ فعّل التنبيهات على تلغرام</a>` : `<span class="muted">غير متاح الآن</span>`}</div>
-    <div class="card" id="wxBox"><h3>🌤️ الطقس حسب الموقع</h3><div class="muted">…</div></div>
     <div class="card"><h3>📋 سجل الأحداث</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
     <details class="card" id="logBox"><summary>👥 من دخل الصفحة</summary><ul class="list" id="logList" style="margin-top:8px"><li class="muted">…</li></ul></details>
     <details class="card own" id="ownBox"><summary>⚙️ إدارة iCOOL (للمالك)</summary><div id="ownBody" style="margin-top:8px">
       <input id="ownCode" type="password" placeholder="رمز منصة iCOOL"><button class="btn blue" style="margin-top:6px" onclick="ownLoad()">فتح الإدارة</button></div></details>
     <footer>المراقبة والصيانة من iCOOL · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
-  loadEvents(); loadPv(first); loadWx(); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
-  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("ownBox")?.open) showDash(false); }, 60e3);
+  loadEvents(); if (first) loadPv(true); loadWx(null); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
+}
+function waSaved() { try { return localStorage.getItem("ywa") || ""; } catch (e) { return ""; } }
+function waNorm(v) { let d = String(v || "").replace(/\D/g, ""); if (!d) return ""; if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("961")) return d; if (d.startsWith("0")) d = d.slice(1); return d.length <= 8 ? "961" + d : d; }
+function shareLoc(id) {
+  const x = LAST.sites.find((s) => String(s.id) === String(id)); if (!x?.lat) return;
+  const raw = $("waNum").value.trim(); try { localStorage.setItem("ywa", raw); } catch (e) {}
+  const txt = `📍 موقع ${INFO.title} — ${x.label}\n${x.note ? x.note + "\n" : ""}https://maps.google.com/?q=${x.lat},${x.lng}`;
+  const n = waNorm(raw);
+  location.href = `https://wa.me/${n}?text=${encodeURIComponent(txt)}`;
 }
 let OWN = null;
 async function ownLoad() {
@@ -277,14 +333,14 @@ async function ownSaveLay() {
   for (const r of document.querySelectorAll("#ownBody .g[data-sn]")) { const i = r.querySelectorAll("input"); if (i[0].value || i[1].value) (layout[r.dataset.sn] ||= {})[r.dataset.n] = { s: i[0].value, p: i[1].value }; }
   try { const j = await api("layout-save", { layout, _owner: OWN.code }, true); OWN.layout = j.layout; $("ownMsg").innerHTML = `<div class="banner ok">✅ تم حفظ التوزيع</div>`; loadPv(true); } catch (e) { $("ownMsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-async function loadEvents() {
-  try { const j = await api("events"); if (!j) return; $("evList").innerHTML = j.events.length ? j.events.slice(0, 40).map((e) => `<li><span class="tm">${fmtD(e.at)}</span><span class="tx"><b>${esc(e.site)}</b> — ${esc(e.text)}</span></li>`).join("") : `<li class="muted">لا توجد أحداث مسجّلة بعد — تُسجَّل هنا كل تنبيهات المواقع.</li>`; } catch (e) {}
+async function loadEvents(site) {
+  try { const j = await api("events"); if (!j) return; const evs = site ? j.events.filter((e) => e.site === site) : j.events; if (!$("evList")) return; $("evList").innerHTML = evs.length ? evs.slice(0, 40).map((e) => `<li><span class="tm">${fmtD(e.at)}</span><span class="tx"><b>${esc(e.site)}</b> — ${esc(e.text)}</span></li>`).join("") : `<li class="muted">لا توجد أحداث مسجّلة بعد.</li>`; } catch (e) {}
 }
 async function loadLog() {
   const K = { login: ["login", "دخول"], open: ["open", "فتح الصفحة"], fail: ["fail", "رقم خاطئ"] };
   try { const j = await api("log"); if (!j) return; $("logList").innerHTML = j.log.length ? j.log.map((x) => `<li><span class="tm">${fmtD(x.at)}</span><span class="tx"><b>${esc(x.name || "—")}</b> <span class="tag ${K[x.kind]?.[0] || ""}">${K[x.kind]?.[1] || esc(x.kind)}</span><br><span class="muted">${esc(x.dev || "")}${x.br ? " · " + esc(x.br) : ""} · ${esc([x.city, x.country].filter(Boolean).join("، ") || "—")}</span></span></li>`).join("") : `<li class="muted">لا يوجد</li>`; } catch (e) {}
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && store.get() && $("evList")) showDash(false); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && store.get() && LAST) showDash(false); });
 boot();
 </script>
 </body>
