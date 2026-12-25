@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ياسين تشكن — مراقبة الطاقة · iCOOL</title>
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<meta name="apple-mobile-web-app-title" content="ياسين تشكن">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0066A7">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#0066A7;--orange:#F1471E;--ink:#14222f;--muted:#5b6977;--line:#d6dee7;--panel:#f6f9fc;--ok:#1a9b5c;--okbg:#e7f6ee;--bad:#d0342c;--badbg:#fdecea;--warn:#c77700;--warnbg:#fff4e0}
+*{box-sizing:border-box}html,body{margin:0}body{font-family:Cairo,system-ui,sans-serif;background:#eef3f8;color:var(--ink);-webkit-text-size-adjust:100%}
+header{background:#fff;border-bottom:3px solid var(--blue);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header img{height:40px}header .t{flex:1;min-width:0}header .t b{display:block;color:var(--blue);font-size:16px}header .t span{font-size:11.5px;color:var(--orange);font-weight:700}
+header .me{font-size:12px;color:var(--muted);text-align:left}header .me button{border:0;background:none;color:var(--blue);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:0}
+main{max-width:780px;margin:auto;padding:12px 12px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{margin:0;font-size:17px;color:var(--blue)}h3{margin:0 0 8px;font-size:15px;color:var(--blue)}
+.muted{color:var(--muted);font-size:12.5px}.ltr{direction:ltr;unicode-bidi:embed}
+.banner{border-radius:16px;padding:14px 16px;margin-bottom:12px;font-weight:800;font-size:16px;display:flex;gap:10px;align-items:flex-start}
+.banner.ok{background:var(--okbg);color:var(--ok);border:1px solid #bfe6d0}.banner.bad{background:var(--badbg);color:var(--bad);border:1px solid #f3c2bd}
+.banner ul{margin:4px 0 0;padding-inline-start:18px;font-weight:700;font-size:14px}
+.site-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}.site-h .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.site-h .nm{flex:1}.site-h .nm small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border-radius:13px;padding:10px 11px;border:1px solid var(--line);background:var(--panel);min-height:74px}
+.tile .l{font-size:12px;color:var(--muted);font-weight:700}.tile .v{font-size:17px;font-weight:800;margin-top:2px}.tile .s{font-size:11.5px;color:var(--muted)}
+.tile.ok{background:var(--okbg);border-color:#bfe6d0}.tile.ok .v{color:var(--ok)}
+.tile.bad{background:var(--badbg);border-color:#f3c2bd}.tile.bad .v{color:var(--bad)}
+.tile.warn{background:var(--warnbg);border-color:#f1d9a8}.tile.warn .v{color:var(--warn)}
+.tile.off .v{color:#6b7785}
+.row{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}.row b{color:var(--ink)}
+.rt{font-size:12.5px;background:var(--panel);border-radius:10px;padding:8px 10px;margin-top:8px;color:#36485a}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--orange);color:#fff;text-decoration:none;font:inherit;font-weight:800;padding:11px 16px;border-radius:12px;border:0;cursor:pointer;font-size:15px}
+.btn.blue{background:var(--blue)}.btn.tg{background:#229ED9}.btn:disabled{opacity:.6}
+.in{width:100%;font:inherit;font-size:17px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:5px 0 10px;background:#fff}
+.in.pin{letter-spacing:8px;text-align:center;direction:ltr}
+.err{background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px;margin:8px 0}
+.login{max-width:380px;margin:24px auto}.login .logo{text-align:center;margin:6px 0 12px}.login .logo img{height:64px}
+.list{list-style:none;margin:0;padding:0}.list li{padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px;display:flex;gap:8px}.list li:last-child{border:0}
+.list .tm{color:var(--muted);font-size:12px;white-space:nowrap;min-width:84px}.list .tx{flex:1}
+.tag{font-size:11px;font-weight:800;border-radius:20px;padding:1px 8px;white-space:nowrap}
+.tag.login{background:var(--okbg);color:var(--ok)}.tag.open{background:#e6f0f8;color:var(--blue)}.tag.fail{background:var(--badbg);color:var(--bad)}
+details summary{cursor:pointer;font-weight:800;color:var(--blue);font-size:15px}
+.sk{height:120px;border-radius:16px;background:linear-gradient(90deg,#e6edf4,#f3f7fb,#e6edf4);background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:12px}@keyframes sh{to{background-position:-200% 0}}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo-full.png" alt="iCOOL" onerror="this.src='/icool-logo.png'">
+  <div class="t"><b id="hTitle">ياسين تشكن</b><span>مراقبة الطاقة — المزارع والمفقس</span></div>
+  <div class="me" id="hMe"></div>
+</header>
+<main id="app"><div class="sk"></div><div class="sk"></div></main>
+<script>
+const P = new URLSearchParams(location.search), G = P.get("g") || "", T = P.get("t") || "";
+const KEY = "ygs:" + G;
+const $ = (id) => document.getElementById(id), app = $("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = { get() { try { return localStorage.getItem(KEY); } catch (e) { return window._s || null; } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch (e) { window._s = v; } } };
+const tz = "Asia/Beirut";
+const fmtT = (iso) => new Intl.DateTimeFormat("ar-LB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const fmtD = (iso) => { const d = new Date(iso), td = new Date(); const k = (x) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(x); const y = new Date(td - 864e5); return k(d) === k(td) ? "اليوم " + fmtT(iso) : k(d) === k(y) ? "أمس " + fmtT(iso) : new Intl.DateTimeFormat("ar-LB", { timeZone: tz, day: "numeric", month: "numeric" }).format(d) + " " + fmtT(iso); };
+const ago = (ts) => { const m = Math.round((Date.now() / 1000 - ts) / 60); return m < 1 ? "الآن" : m < 60 ? `قبل ${m} د` : `قبل ${Math.round(m / 60)} س`; };
+async function api(op, extra = {}, post) {
+  const ses = store.get() || "";
+  const qs = new URLSearchParams({ op, g: G, t: T, ...(post ? {} : { ses, ...extra }) });
+  const r = await fetch("/api/group?" + qs, post ? { method: "POST", headers: { "content-type": "application/json", ...(extra._owner ? { "x-access-code": extra._owner } : {}) }, body: JSON.stringify({ op, g: G, t: T, ses, ...extra, _owner: undefined }) } : {});
+  const j = await r.json().catch(() => ({ ok: false, error: "خطأ في الاتصال" }));
+  if (j.relogin) { store.set(null); return showLogin(); }
+  if (!j.ok) throw new Error(j.error || "خطأ");
+  return j;
+}
+
+let INFO = null, timer = null;
+async function boot() {
+  if (!G || !T) { app.innerHTML = `<div class="err">الرابط غير مكتمل — استعمل الرابط الذي وصلك من iCOOL.</div>`; return; }
+  try { INFO = await api("info"); } catch (e) { app.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  $("hTitle").textContent = INFO.title;
+  store.get() ? showDash(true) : showLogin();
+}
+
+function showLogin(msg) {
+  clearInterval(timer); $("hMe").innerHTML = "";
+  app.innerHTML = `<div class="login card">
+    <div class="logo"><img src="/logo-full.png" alt="iCOOL" onerror="this.src='/icool-logo.png'"></div>
+    <h2 style="text-align:center">${esc(INFO.title)}</h2>
+    <p class="muted" style="text-align:center;margin:4px 0 14px">${INFO.sites.map((s) => esc(s.label)).join(" · ")}</p>
+    ${INFO.hasPin ? `
+    <label class="muted">الاسم</label><input class="in" id="lName" autocomplete="name" placeholder="اسمك" value="${esc(localStorageName())}">
+    <label class="muted">الرقم السري</label><input class="in pin" id="lPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password">
+    <div id="lErr">${msg ? `<div class="err">${esc(msg)}</div>` : ""}</div>
+    <button class="btn blue" style="width:100%" id="lBtn">دخول</button>
+    <p class="muted" style="text-align:center;margin-top:10px">يُسجَّل اسم كل من يدخل الصفحة ووقت الدخول.</p>` : `<div class="err">لم يُضبط الرقم السري بعد — تواصل مع iCOOL: 03 715 512</div>`}
+  </div>
+  <details class="card"><summary>⚙️ إعداد iCOOL (للمالك)</summary>
+    <p class="muted">ضبط أو تغيير الرقم السري. تغييره يُخرج كل المستخدمين.</p>
+    <input class="in" id="oCode" type="password" placeholder="رمز منصة iCOOL" autocomplete="off">
+    <input class="in pin" id="oPin" type="password" inputmode="numeric" maxlength="8" placeholder="الرقم السري الجديد">
+    <div id="oErr"></div><button class="btn" id="oBtn">حفظ الرقم السري</button>
+  </details>`;
+  const lb = $("lBtn");
+  if (lb) { lb.onclick = doLogin; $("lPin").onkeydown = (e) => { if (e.key === "Enter") doLogin(); }; }
+  $("oBtn").onclick = async () => {
+    const b = $("oBtn"); b.disabled = true; $("oErr").innerHTML = "";
+    try { await api("setpin", { pin: $("oPin").value.trim(), _owner: $("oCode").value.trim() }, true); INFO.hasPin = true; store.set(null); showLogin("تم حفظ الرقم السري ✅ — ادخل الآن."); }
+    catch (e) { $("oErr").innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; }
+  };
+}
+function localStorageName() { try { return localStorage.getItem("ygn") || ""; } catch (e) { return ""; } }
+async function doLogin() {
+  const b = $("lBtn"); b.disabled = true; $("lErr").innerHTML = "";
+  const name = $("lName").value.trim(), pin = $("lPin").value.trim();
+  try { const j = await api("login", { name, pin }, true); store.set(j.session); try { localStorage.setItem("ygn", j.name); } catch (e) {} showDash(true); }
+  catch (e) { $("lErr").innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; }
+}
+function logout() { store.set(null); showLogin(); }
+
+function tile(cls, l, v, s) { return `<div class="tile ${cls}"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`; }
+function issues(x) {
+  const o = [];
+  if (!x.ok) return [`${x.label}: ${x.error || "تعذرت القراءة"}`];
+  if (!x.online) o.push(`${x.label}: النظام غير متصل بالإنترنت`);
+  if (x.faults.length) o.push(`${x.label}: عطل — ${x.faults.join("، ")}`);
+  if (x.online && !x.outputOk) o.push(`${x.label}: لا يوجد تيار على أحمال المزرعة`);
+  if (x.hotInv) o.push(`${x.label}: حرارة زائدة في الانفرتر (${x.invTemp}°)`);
+  if (x.hotBat) o.push(`${x.label}: حرارة زائدة في البطارية (${x.battTemp}°)`);
+  return o;
+}
+function siteCard(x) {
+  if (!x.ok) return `<div class="card"><div class="site-h"><span class="dot" style="background:#aab4be"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div></div><div class="err">${esc(x.error)}</div></div>`;
+  const on = x.online, dot = !on ? "#aab4be" : issues(x).length ? "var(--bad)" : "var(--ok)";
+  const grid = x.gridIsGen ? "" : tile(!on ? "off" : x.gridOn ? "ok" : "bad", "⚡ كهرباء الدولة", x.gridOn ? "موجودة" : "مقطوعة", x.gridOn && x.grid ? `${x.grid} kW` : "");
+  const gen = tile(!on ? "off" : x.genOn || (x.gridIsGen && x.gridOn) ? "warn" : "", "🛠️ المولد", (x.genOn || (x.gridIsGen && x.gridOn)) ? "يعمل" : "متوقف", x.genOn && x.gen ? `${x.gen} kW` : "");
+  const inv = tile(!on ? "off" : x.faults.length ? "bad" : "ok", "🔧 الانفرتر", !on ? "غير متصل" : x.faults.length ? "عطل" : "سليم", x.faults.length ? esc(x.faults.join("، ")) : `${x.inverters.length} انفرتر`);
+  const hot = x.hotInv || x.hotBat;
+  const temp = tile(!on ? "off" : hot ? "bad" : "ok", "🌡️ الحرارة", x.invTemp !== null ? `${Math.round(x.invTemp)}°C` : "—", `الانفرتر${x.battTemp !== null ? ` · البطارية ${Math.round(x.battTemp)}°C` : ""}`);
+  const out = tile(!on ? "off" : x.outputOk ? "ok" : "bad", "💡 التيار للمزرعة", !on ? "—" : x.outputOk ? "موجود" : "مقطوع", x.load !== null ? `الاستهلاك ${x.load} kW` : "");
+  const bat = tile(!on ? "off" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", "🔋 البطارية", x.soc !== null ? `${x.soc}%` : "—", x.bat > 0.1 ? `تفرّغ ${x.bat} kW` : x.bat < -0.1 ? `تشحن ${-x.bat} kW` : "");
+  return `<div class="card">
+    <div class="site-h"><span class="dot" style="background:${dot}"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="muted">${x.ts ? ago(x.ts) : ""}</span></div>
+    <div class="tiles">${grid}${gen}${inv}${temp}${out}${bat}</div>
+    <div class="row"><span>☀️ الألواح <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 الاستهلاك <b class="ltr">${x.load ?? "—"} kW</b></span></div>
+    ${on && x.runtime ? `<div class="rt">${esc(x.runtime)}</div>` : ""}
+  </div>`;
+}
+async function showDash(first) {
+  if (first) app.innerHTML = `<div class="sk"></div><div class="sk"></div><div class="sk"></div>`;
+  let j;
+  try { j = await api("status", first ? { open: "1" } : {}); } catch (e) { if (first) app.innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn blue" onclick="showDash(true)">إعادة المحاولة</button>`; return; }
+  if (!j) return;
+  $("hMe").innerHTML = `👤 ${esc(j.me)}<br><button onclick="logout()">خروج</button>`;
+  const all = j.sites.flatMap(issues);
+  const banner = all.length ? `<div class="banner bad"><span>⚠️</span><div>يوجد ${all.length === 1 ? "تنبيه" : all.length + " تنبيهات"}<ul>${all.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div></div>`
+    : `<div class="banner ok"><span>✅</span><div>كل المواقع تعمل بشكل طبيعي<div class="muted" style="font-weight:600">آخر فحص ${fmtT(j.at)} · يتحدّث كل دقيقة</div></div></div>`;
+  app.innerHTML = banner + j.sites.map(siteCard).join("") +
+    `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · انقطاع التيار عن المزرعة — تصل فوراً لكل المواقع.</p>
+      ${j.tgLink ? `<a class="btn tg" href="${esc(j.tgLink)}" target="_blank" rel="noopener">✈️ فعّل التنبيهات على تلغرام</a>` : `<span class="muted">غير متاح الآن</span>`}</div>
+    <div class="card"><h3>📋 سجل الأحداث</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
+    <details class="card" id="logBox"><summary>👥 من دخل الصفحة</summary><ul class="list" id="logList" style="margin-top:8px"><li class="muted">…</li></ul></details>
+    <footer>iCOOL — COOL YOUR LIFE · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
+  loadEvents(); $("logBox").addEventListener("toggle", (e) => { if (e.target.open) loadLog(); });
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden) showDash(false); }, 60e3);
+}
+async function loadEvents() {
+  try { const j = await api("events"); if (!j) return; $("evList").innerHTML = j.events.length ? j.events.slice(0, 40).map((e) => `<li><span class="tm">${fmtD(e.at)}</span><span class="tx"><b>${esc(e.site)}</b> — ${esc(e.text)}</span></li>`).join("") : `<li class="muted">لا توجد أحداث مسجّلة بعد — تُسجَّل هنا كل تنبيهات المواقع.</li>`; } catch (e) {}
+}
+async function loadLog() {
+  const K = { login: ["login", "دخول"], open: ["open", "فتح الصفحة"], fail: ["fail", "رقم خاطئ"] };
+  try { const j = await api("log"); if (!j) return; $("logList").innerHTML = j.log.length ? j.log.map((x) => `<li><span class="tm">${fmtD(x.at)}</span><span class="tx"><b>${esc(x.name || "—")}</b> <span class="tag ${K[x.kind]?.[0] || ""}">${K[x.kind]?.[1] || esc(x.kind)}</span><br><span class="muted">${esc(x.dev || "")}${x.br ? " · " + esc(x.br) : ""} · ${esc([x.city, x.country].filter(Boolean).join("، ") || "—")}</span></span></li>`).join("") : `<li class="muted">لا يوجد</li>`; } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && store.get() && $("evList")) showDash(false); });
+boot();
+</script>
+</body>
+</html>
