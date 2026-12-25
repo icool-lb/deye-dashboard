@@ -159,7 +159,7 @@ function siteCard(x) {
   const gen = tile(!on ? "off" : x.genOn || (x.gridIsGen && x.gridOn) ? "warn" : "", "🛠️ المولد", (x.genOn || (x.gridIsGen && x.gridOn)) ? "يعمل" : "متوقف", x.genOn && x.gen ? kW(x.gen) : "");
   const inv = tile(!on ? "off" : x.faults.length ? "bad" : "ok", "🔧 الانفرتر", !on ? "غير متصل" : x.faults.length ? "عطل" : "سليم", x.faults.length ? esc(x.faults.join("، ")) : `${x.inverters.length} انفرتر`);
   const hot = x.hotInv || x.hotBat;
-  const temp = tile(!on ? "off" : hot ? "bad" : "ok", "🌡️ الحرارة", x.invTemp !== null ? `<span class="ltr">${Math.round(x.invTemp)}°C</span>` : "—", `الانفرتر${x.battTemp !== null ? ` · البطارية <span class="ltr">${Math.round(x.battTemp)}°C</span>` : ""}`);
+  const temp = tile(!on ? "off" : hot ? "bad" : "ok", "🌡️ حرارة الانفرتر الداخلية", x.invTemp !== null ? `<span class="ltr">${Math.round(x.invTemp)}°C</span>` : "—", `المبرّد · الحد 75°${x.battTemp !== null ? ` · البطارية <span class="ltr">${Math.round(x.battTemp)}°C</span>` : ""}`);
   const out = tile(!on ? "off" : x.outputOk ? "ok" : "bad", "💡 التيار للمزرعة", !on ? "—" : x.outputOk ? "موجود" : "مقطوع", x.load !== null ? `الاستهلاك ${kW(x.load)}` : "");
   const bat = tile(!on ? "off" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", "🔋 البطارية", x.soc !== null ? `${x.soc}%` : "—", x.bat > 0.1 ? `تفرّغ ${kW(x.bat)}` : x.bat < -0.1 ? `تشحن ${kW(-x.bat)}` : "");
   return `<div class="card">
@@ -258,7 +258,7 @@ function projCard(x) {
   const sens = SENS.filter((z) => String(z.site) === String(x.id) && z.temp != null);
   return `<div class="card proj" onclick="go('${x.id}')">
     <div class="site-h"><span class="dot" style="background:${dot}"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="muted">${x.ts ? ago(x.ts) : ""}</span><span class="chev">‹</span></div>
-    <div class="pcs">${x.gridIsGen ? "" : chip(!on ? "" : x.gridOn ? "ok" : "warn", `⚡ ${x.gridOn ? "الدولة موجودة" : "الدولة مقطوعة"}`)}${chip(genOn ? "warn" : "", `🛠️ المولد ${genOn ? "يعمل" : "متوقف"}`)}${chip(!on ? "" : x.faults.length ? "bad" : "ok", `🔧 ${!on ? "غير متصل" : x.faults.length ? "عطل" : "سليم"}`)}${chip(!on ? "" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", `🔋 ${x.soc ?? "—"}%`)}${chip(x.hotInv || x.hotBat ? "bad" : "", `🌡️ ${x.invTemp != null ? Math.round(x.invTemp) + "°" : "—"}`)}${sens.map((z) => chip(z.state === "bad" ? "bad" : "", `🐔 ${esc(z.name)} ${z.temp}°`)).join("")}</div>
+    <div class="pcs">${x.gridIsGen ? "" : chip(!on ? "" : x.gridOn ? "ok" : "warn", `⚡ ${x.gridOn ? "الدولة موجودة" : "الدولة مقطوعة"}`)}${chip(genOn ? "warn" : "", `🛠️ المولد ${genOn ? "يعمل" : "متوقف"}`)}${chip(!on ? "" : x.faults.length ? "bad" : "ok", `🔧 ${!on ? "غير متصل" : x.faults.length ? "عطل" : "سليم"}`)}${chip(!on ? "" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", `🔋 ${x.soc ?? "—"}%`)}${chip(x.hotInv || x.hotBat ? "bad" : "", `🌡️ الانفرتر ${x.invTemp != null ? Math.round(x.invTemp) + "°" : "—"}`)}${sens.map((z) => chip(z.state === "bad" ? "bad" : "", `🐔 ${esc(z.name)} ${z.temp}°`)).join("")}</div>
     <div class="row" style="margin-top:6px"><span>☀️ <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 <b class="ltr">${x.load ?? "—"} kW</b></span>${WXS(x.id)?.storm?.level ? `<span style="color:var(--bad);font-weight:800">⚡ برق متوقع</span>` : ""}</div>
     ${iss.length ? `<div class="pi">${iss.map((t) => "• " + esc(t.replace(x.label + ": ", ""))).join("<br>")}</div>` : ""}
   </div>`;
