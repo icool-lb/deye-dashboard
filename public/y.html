@@ -184,7 +184,7 @@ let WX = null;
 async function loadWx() {
   try { if (!WX) WX = await api("wx"); if (!WX) return; const el = $("wxBox"); if (!el) return;
     const dn = (d) => new Intl.DateTimeFormat("ar-LB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(d + "T12:00:00"));
-    el.innerHTML = `<h3>🌤️ الطقس عند المزارع</h3>${(WX.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
+    el.innerHTML = `<h3>🌤️ الطقس عند المزارع</h3>${(WX.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" || a.sev === "high" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
     <ul class="list">${WX.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? " · ⛈️ عاصفة رعدية" : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
   } catch (e) {}
 }
