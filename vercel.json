@@ -32,7 +32,7 @@
       ]
     },
     {
-      "source": "/(index.html|c.html)",
+      "source": "/(index.html|c.html|y.html)",
       "headers": [
         {
           "key": "Cache-Control",
