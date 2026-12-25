@@ -159,6 +159,7 @@ function siteCard(x) {
   const bat = tile(!on ? "off" : x.soc <= 25 ? "bad" : x.soc <= 45 ? "warn" : "ok", "🔋 البطارية", x.soc !== null ? `${x.soc}%` : "—", x.bat > 0.1 ? `تفرّغ ${kW(x.bat)}` : x.bat < -0.1 ? `تشحن ${kW(-x.bat)}` : "");
   return `<div class="card">
     <div class="site-h"><span class="dot" style="background:${dot}"></span><div class="nm"><h2>${esc(x.label)}</h2><small>${esc(x.note || "")}</small></div><span class="muted">${x.ts ? ago(x.ts) : ""}</span></div>
+    ${x.room ? `<a class="btn blue" style="width:100%;margin-bottom:10px;font-size:14px" href="${esc(x.room)}" target="_blank">🚪 غرفة الكهرباء 3D — ادخل وتجوّل</a>` : ""}
     <div class="tiles">${grid}${gen}${inv}${temp}${out}${bat}</div>
     <div class="row"><span>☀️ الألواح <b class="ltr">${x.pv ?? "—"} kW</b></span><span>🏭 الاستهلاك <b class="ltr">${x.load ?? "—"} kW</b></span></div>
     ${on && x.runtime ? `<div class="rt">${esc(x.runtime)}</div>` : ""}
