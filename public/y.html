@@ -57,6 +57,7 @@ table.st tr.bad td{background:var(--badbg)}table.st tr.warn td{background:var(--
 .par{background:#e6f0f8;color:var(--blue);border-radius:8px;padding:0 5px;font-weight:800;font-size:11px}
 .note{font-size:12px;color:var(--muted);margin-top:6px}.fnd{font-size:12.5px;margin:3px 0}
 .own input,.own select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px;width:100%}.own .g{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr 1fr;gap:4px;align-items:center;margin:4px 0}
+.chipsw{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.wtab{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.wtab.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
 </style>
 </head>
@@ -181,39 +182,16 @@ function cntHtml(x) {
     <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "01" ? `ساعات المولد والدولة والمازوت تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report)}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow)}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
 }
-let WX = null;
+let WX = null, WXI = 0;
 async function loadWx() {
   try { if (!WX) WX = await api("wx"); if (!WX) return; const el = $("wxBox"); if (!el) return;
     const dn = (d) => new Intl.DateTimeFormat("ar-LB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(d + "T12:00:00"));
-    el.innerHTML = `<h3>🌤️ الطقس عند المزارع</h3>${(WX.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" || a.sev === "high" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
-    <ul class="list">${WX.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? " · ⛈️ عاصفة رعدية" : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
+    const w = WX.sites[WXI] || WX.sites[0];
+    el.innerHTML = `<h3>🌤️ الطقس حسب الموقع</h3><div class="chipsw">${WX.sites.map((x, i) => `<button class="wtab ${i === WXI ? "on" : ""}" onclick="WXI=${i};loadWx()">${esc(x.label)}</button>`).join("")}</div>
+    ${w.error ? `<div class="muted">${esc(w.error)}</div>` : ""}${w.approx ? `<div class="note">موقع هذا النظام غير محدد بدقة — الطقس تقريبي.</div>` : ""}
+    ${(w.alerts || []).map((a) => `<div class="fnd">${a.sev === "bad" || a.sev === "high" ? "🔴" : "🟠"} ${esc(a.text)}</div>`).join("")}
+    <ul class="list">${w.days.map((d) => `<li><span class="tm">${dn(d.date)}</span><span class="tx"><b class="ltr">${Math.round(d.tmax)}° / ${Math.round(d.tmin)}°</b>${d.rain >= 1 ? ` · 🌧️ ${Math.round(d.rain)} مم` : ""}${d.thunderH ? " · ⛈️ عاصفة رعدية" : ""}${d.gust >= 60 ? ` · 💨 ${Math.round(d.gust)} كم/س` : ""}${d.tmax >= 32 ? ` · <b style="color:var(--bad)">🔥 إجهاد حراري للطيور — جهّز التهوئة والتبريد</b>` : d.tmin <= 5 ? ` · <b style="color:var(--blue)">❄️ برد — انتبه لتدفئة الصيصان</b>` : ""}</span></li>`).join("")}</ul>`;
   } catch (e) {}
-}
-function sensHtml(id) {
-  const l = SENS.filter((z) => String(z.site) === String(id)); if (!l.length) return "";
-  return `<div class="sec"><h4>🌡️ حرارة المزارع</h4><div class="sens">${l.map((z) => tile(z.state === "off" ? "off" : z.state === "bad" ? "bad" : "ok", esc(z.name), z.state === "off" ? "غير متصل" : `<span class="ltr">${z.temp ?? "—"}°C</span>`, `${z.hum != null ? `رطوبة <span class="ltr">${z.hum}%</span>` : ""}${z.tmax ? ` · الحد ${z.tmax}°` : ""}${typeof z.battery === "number" && z.battery <= 20 ? " · 🪫" : ""}`)).join("")}</div></div>`;
-}
-const pct = (r) => (r == null ? "—" : Math.round(r * 100) + "%");
-const cls = (r, a = 0.8, b = 0.6) => (r == null ? "" : r >= a ? "ok" : r >= b ? "warn" : "bad");
-function pvHtml(p) {
-  if (p.error) return `<h4>☀️ الألواح</h4><div class="muted">${esc(p.error)}</div>`;
-  const f = p.perf, h = f.health || {}, sx = p.strings, prFree = h.pr != null && (h.freeShare ?? 0) >= 0.6;
-  const kp = `<div class="kpis">
-    <div class="kpi"><b class="ltr">${f.todayKwh ?? "—"}</b><span>إنتاج اليوم kWh</span></div>
-    <div class="kpi ${f.limitedToday ? "" : cls(f.ratioToday)}"><b>${f.limitedToday ? "محدود" : pct(f.ratioToday)}</b><span>${f.limitedToday ? "البطارية امتلأت اليوم" : "من المتوقع حتى الآن"}${f.expSoFar ? ` (${f.expSoFar})` : ""}</span></div>
-    <div class="kpi"><b class="ltr">${f.gNow ?? "—"}</b><span>الإشعاع الآن W/m²</span></div>
-    <div class="kpi ${f.curtailed ? "" : cls(f.ratioNow)}"><b class="ltr">${f.pvNow ?? "—"} / ${f.expNow ?? "—"}</b><span>الإنتاج / المتوقع kW</span></div>
-    <div class="kpi ${f.yesterday?.limited ? "" : cls(f.yesterday?.pr, 0.72, 0.6)}"><b class="ltr">${f.yesterday?.kwh ?? "—"}</b><span>أمس kWh · ${f.yesterday?.limited ? "محدود بالاستهلاك" : "PR " + pct(f.yesterday?.pr)}</span></div>
-    <div class="kpi ${prFree ? cls(h.pr, 0.72, 0.6) : ""}"><b>${prFree ? pct(h.pr) : "—"}</b><span>${prFree ? "أداء 30 يوم (PR)" : "PR غير معبّر (البطارية ممتلئة غالباً)"}${h.soiling != null ? ` · اتساخ ${Math.round(h.soiling)}%` : ""}</span></div></div>`;
-  const notes = (f.curtailed || f.limitedToday || f.yesterday?.limited ? `<div class="note">🔋 عندما تمتلئ البطارية ولا يوجد استهلاك كافٍ، يخفّض الانفرتر إنتاج الألواح — هذا طبيعي وليس ضعفاً فيها. الحكم الحقيقي على الألواح هو فحص المجموعات أدناه عندما تكون البطارية تشحن.</div>` : "") + (prFree ? h.findings || [] : []).map((x) => `<div class="fnd">${x.lvl === "bad" ? "🔴" : x.lvl === "warn" ? "🟠" : x.lvl === "good" ? "🟢" : "🔵"} ${esc(x.t)}</div>`).join("");
-  const inv = sx.inverters.map((v) => `<div style="margin-top:8px"><div class="muted"><b>انفرتر <span class="ltr">${esc(v.sn)}</span></b> · ${v.inputs.filter((i) => i.v >= 50 || i.state === "bad").length} مدخل MPPT · ${v.totalStrings} مجموعة${v.parallel.length ? ` · توازي على PV${v.parallel.join("، PV")}` : ""}</div>
-    ${v.inputs.length ? "" : `<div class="note">تظهر مداخل الألواح نهاراً بعد أول قراءة.</div>`}<table class="st"${v.inputs.length ? "" : ' style="display:none"'}><tr><th>المدخل</th><th>المجموعات</th><th>V</th><th>A</th><th>kW</th><th>الحالة</th></tr>${v.inputs.map((i) => `<tr class="${i.state}"><td>PV${i.n}</td><td>${i.strings >= 2 ? `<span class="par">×${i.strings} توازي</span>` : "1"}${i.panels ? `<br><span class="muted">${i.panels} لوح</span>` : ""}</td><td class="ltr">${Math.round(i.v)}</td><td class="ltr">${i.a}</td><td class="ltr">${(i.w / 1000).toFixed(1)}</td><td>${i.state === "ok" ? "✅" : i.state === "bad" ? "🔴" : i.state === "warn" ? "🟠" : "—"}</td></tr>${i.msg && i.state !== "idle" ? `<tr class="${i.state}"><td colspan="6" style="text-align:right">${esc(i.msg)}</td></tr>` : ""}`).join("")}</table></div>`).join("");
-  return `<h4>☀️ الألواح — الإنتاج مقارنة بالإشعاع</h4>${kp}${notes}<div class="sec" style="margin-top:8px"><h4>🔎 فحص مجموعات الألواح</h4>${sx.reason ? `<div class="note">${esc(sx.reason)}</div>` : ""}${inv}</div>`;
-}
-async function loadPv(force) {
-  if (!force && Date.now() - pvAt < 5 * 60e3) return;
-  pvAt = Date.now();
-  try { const j = await api("pv"); if (!j) return; for (const s of j.sites) { PV[s.id] = s; const el = $("pv-" + s.id); if (el) el.innerHTML = pvHtml(s); } } catch (e) { pvAt = 0; }
 }
 async function showDash(first) {
   if (first) app.innerHTML = `<div class="sk"></div><div class="sk"></div><div class="sk"></div>`;
@@ -228,7 +206,7 @@ async function showDash(first) {
   app.innerHTML = banner + j.sites.map(siteCard).join("") +
     `<div class="card"><h3>🔔 التنبيهات على تلغرام</h3><p class="muted" style="margin:0 0 10px">انقطاع الدولة · تشغيل/إطفاء المولد · عطل الانفرتر · حرارة زائدة · حمل مرتفع · انقطاع التيار عن المزرعة ومدّته · مجموعة ألواح متوقفة · حرارة الهنغارات — تصل فوراً لكل المواقع.</p>
       ${j.tgLink ? `<a class="btn tg" href="${esc(j.tgLink)}" target="_blank" rel="noopener">✈️ فعّل التنبيهات على تلغرام</a>` : `<span class="muted">غير متاح الآن</span>`}</div>
-    <div class="card" id="wxBox"><h3>🌤️ الطقس عند المزارع</h3><div class="muted">…</div></div>
+    <div class="card" id="wxBox"><h3>🌤️ الطقس حسب الموقع</h3><div class="muted">…</div></div>
     <div class="card"><h3>📋 سجل الأحداث</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
     <details class="card" id="logBox"><summary>👥 من دخل الصفحة</summary><ul class="list" id="logList" style="margin-top:8px"><li class="muted">…</li></ul></details>
     <details class="card own" id="ownBox"><summary>⚙️ إدارة iCOOL (للمالك)</summary><div id="ownBody" style="margin-top:8px">
