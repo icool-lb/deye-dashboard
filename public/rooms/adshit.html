@@ -113,14 +113,16 @@ wseg('S',-T,WIN[0],0,H);wseg('S',WIN[0],WIN[1],0,WIN[2]);wseg('S',WIN[0],WIN[1],
 wseg('W',0,DR[0],0,H);wseg('W',DR[0],DR[1],DR[2],H);wseg('W',DR[1],D,0,H);
 wseg('N',-T,W+T,0,H);wseg('E',0,D,0,H);
 // door frame + dark corridor
-const corr=M(0x3a3530,{roughness:.9});
+const corr=M(0xe9e4da,{roughness:.9});
 {const c=(DR[0]+DR[1])/2,w=DR[1]-DR[0];box(w+1.2,2.1,0.02,M(0x241f1b),c,1.05,-2.0,walls.W);box(w+1.2,0.02,2.0,corr,c,0.005,-1.0,walls.W);box(0.02,2.1,2.0,corr,DR[0]-0.6,1.05,-1.0,walls.W);box(0.02,2.1,2.0,corr,DR[1]+0.6,1.05,-1.0,walls.W);box(w+1.2,0.02,2.0,corr,c,2.1,-1.0,walls.W);}
 // window: metal frame + frosted wired glass
-const glass=M(0x6f9be0,{transparent:true,opacity:.75,roughness:.2,map:tex(128,128,(g,w,h)=>{g.fillStyle='#7fa6e6';g.fillRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.35)';for(let i=0;i<w;i+=8){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.moveTo(0,i);g.lineTo(w,i);g.stroke();}})});
+const glass=M(0xe8ecef,{transparent:true,opacity:.93,roughness:.35,map:tex(128,128,(g,w,h)=>{g.fillStyle='#eef1f3';g.fillRect(0,0,w,h);for(let i=0;i<w;i+=4){g.fillStyle=i%8?'rgba(200,208,214,.5)':'rgba(255,255,255,.7)';g.fillRect(i,0,2,h);}})});
 {const ww=WIN[1]-WIN[0],wh=WIN[3]-WIN[2],cu=(WIN[0]+WIN[1])/2,cv=(WIN[2]+WIN[3])/2;
  box(ww,wh,0.01,glass,cu,cv,-T/2,walls.S);
- [WIN[0]+0.02,WIN[0]+ww*0.5,WIN[1]-0.02,WIN[0]+ww*0.27,WIN[0]+ww*0.77].forEach((u,i)=>box(i<3?0.04:0.025,wh,0.05,mDark,u,cv,-T/2+0.01,walls.S));
- [0.02,0.35,0.68,0.98].forEach(f=>box(ww,0.035,0.05,mDark,cu,WIN[2]+f*wh,-T/2+0.01,walls.S));}
+ [0.0,0.40,0.55,1.0].forEach(f=>box(0.04,wh,0.05,mDark,WIN[0]+f*ww,cv,-T/2+0.01,walls.S));
+ [0.02,0.98].forEach(f=>box(ww,0.035,0.05,mDark,cu,WIN[2]+f*wh,-T/2+0.01,walls.S));
+ [[0,0.4,[0.34,0.67]],[0.55,1,[0.31,0.63]],[0.4,0.55,[0.5]]].forEach(([a,b,fs])=>fs.forEach(f=>box(ww*(b-a),0.03,0.05,mDark,WIN[0]+ww*(a+b)/2,WIN[2]+f*wh,-T/2+0.01,walls.S)));
+ box(0.02,0.1,0.04,mGrey,WIN[0]+ww*0.475,cv,-T/2-0.02,walls.S);}
 
 // ===== cable trays =====
 function trayH(parent,u0,u1,y,z0,width,cables){ // horizontal tray along wall (local x)
@@ -164,7 +166,8 @@ const BX=0.25,BW=0.40;
 tseg([BX,0.02,0.012],[BX,YC+0.07,0.012],[0,0,1],BW,'riserDC');                 // SW riser, floor→ceiling tray
 tseg([BX,YC,0.02],[BX,YC,D-0.16],[0,1,0],BW,'trayHi');                         // ceiling run over door & MTS
 tseg([BX,YC,D-0.16],[BX,YC-0.14,D-0.012],[0,0.7,-0.7],BW,'trayHi');            // bend down at N wall
-tseg([BX,YC-0.14,D-0.012],[BX,0.54,D-0.012],[0,0,-1],BW,'riserSpare');         // NW riser (empty) down to low tray
+tseg([BX,YC-0.14,D-0.012],[BX,0.54,D-0.012],[0,0,-1],BW,'riserCtl');
+{const cg=new THREE.Group();scene.add(cg);for(let i=0;i<10;i++){const xx=BX-0.15+i*0.03;cable([[xx,YC+0.02,D-0.3],[xx,YC-0.1,D-0.05],[xx,0.6,D-0.04]],0.12,0.004,mWhite,cg);}info(cg,'riserCtl');}         // NW riser (empty) down to low tray
 [0.45,1.25,2.05,2.85].forEach(z=>{rod(BX-BW/2-0.03,z,YC-0.03);rod(BX+BW/2+0.03,z,YC-0.03);box(BW+0.12,0.04,0.04,mGalv,BX,YC-0.03,z,trays);});
 // === riser between MTS and door (W wall, 300, empty): vertical, 45° offset at top into the ceiling tray ===
 const RZ=D-1.47;
@@ -183,10 +186,11 @@ tseg(PN(0.5,0.155,0.012),PN(W,0.155,0.012),[0,0,-1],0.25,'trayLo');
 tseg(PW(0,0.40,0.012),PW(1.32,0.40,0.012),[1,0,0],0.26,'trayLo');
 tseg(PW(0,0.155,0.012),PW(1.32,0.155,0.012),[1,0,0],0.25,'trayLo');
 // drop trays: under inverter, under gen-start panel, under DC board
-tseg(PN(1.36,0.53,0.012),PN(1.36,0.80,0.012),[0,0,-1],0.34,'dropInv');
+tseg(PN(1.36,0.53,0.012),PN(1.36,1.0,0.012),[0,0,-1],0.34,'dropInv');
+tseg(PN(0.95,0.53,0.012),PN(0.95,1.0,0.012),[0,0,-1],0.20,'dropInv');
 tseg(PN(1.88,0.53,0.012),PN(1.88,1.15,0.012),[0,0,-1],0.16,'dropInv');
-tseg(PN(2.36,0.53,0.012),PN(2.36,1.17,0.012),[0,0,-1],0.2,'dropInv');
-tseg(PS(0.68,0.02,0.012),PS(0.68,1.15,0.012),[0,0,1],0.40,'dropDC');
+tseg(PN(2.35,0.53,0.012),PN(2.35,1.17,0.012),[0,0,-1],0.10,'dropInv');
+tseg(PS(0.68,0.6,0.012),PS(0.68,1.15,0.012),[0,0,1],0.50,'dropDC');
 // earth wire along the bottom flange of the low tray
 cable([PN(0.5,0.05,0.08),PN(W-0.08,0.05,0.08),PW(1.3,0.05,0.08)],0.05,0.005,mYellow,trays);
 
@@ -197,14 +201,14 @@ const dcRoute=new THREE.Group();cab.add(dcRoute);
 for(let i=0;i<7;i++){const m=i==6?mYellow:(i%2?mBlack:mRed),o=i*0.022,rx=0.33-o,ry=YC+0.03,nz=NZ-0.06+i*0.02,px=W-PVU+0.045-i*0.014;
  const pts=[PS(0.56+i*0.03,1.2,0.10),PS(0.56+i*0.03,1.08+o,0.06),PS(rx,1.08+o,0.035),PS(rx,YC-0.02,0.035),
   [rx,ry,0.1],[rx,ry,nz],[px,ry,nz],[px,2.70,nz+0.02],[px,2.36,D-0.04],[px,0.62+o*0.6,D-0.04]];
- if(i<6)pts.push(PN(0.9+i*0.004,0.58+o*0.6,0.05),PN(0.86+i*0.035,0.66,0.12),PN(0.86+i*0.035,0.82,0.2));
+ if(i<6)pts.push(PN(0.9+i*0.004,0.58+o*0.6,0.05),PN(0.9+i*0.02,0.86,0.06),PN(0.86+i*0.035,1.02,0.2));
  else pts.push(PN(0.75,0.6,0.04),PN(0.75,0.7,0.035));
  cable(pts,0.06,0.008,m,dcRoute);}
 info(dcRoute,'dcRoute');
 // (2) AC bundle A: inverter bottom-right → drop tray → large-radius bend → upper low tray → up into AC board (bottom-left)
 const acA=new THREE.Group();cab.add(acA);
 for(let i=0;i<9;i++){const s=0.024,u0=1.24+i*s,y=0.30+i*s,u1=2.86-i*s;
- cable([PN(u0,0.82,0.16),PN(u0,0.7,0.05),PN(u0,y,0.04),PN(u1,y,0.04),PN(u1,0.56,0.06),PN(u1,0.62,0.12)],0.11,0.011,mBlack,acA);}
+ cable([PN(u0,1.02,0.16),PN(u0,0.9,0.05),PN(u0,y,0.04),PN(u1,y,0.04),PN(u1,0.56,0.06),PN(u1,0.62,0.12)],0.11,0.011,mBlack,acA);}
 info(acA,'acA');
 // (3) AC bundle B: AC board (bottom-right) → upper low tray → round the corner → under MTS → up into MTS bottom
 const acB=new THREE.Group();cab.add(acB);
@@ -216,15 +220,15 @@ cable([PN(1.88,1.16,0.1),PN(1.88,0.2,0.04),PN(3.9,0.2,0.04)],0.08,0.005,mWhite,c
 cable([PN(1.91,1.16,0.1),PN(1.91,0.17,0.04),PN(3.9,0.17,0.04)],0.08,0.005,mWhite,cab);
 // supports & earth bar
 box(0.04,2.2,0.04,mGalv,1.58,1.62,0.03,FN);[1.45,1.75,2.05].forEach(v=>box(0.07,0.05,0.05,mGalv,1.58,v,0.035,FN));
-box(0.05,0.34,0.05,mGalv,1.05,2.57,0.035,FN);box(0.07,0.1,0.07,mBlack,1.05,2.68,0.045,FN);
-const eb=new THREE.Group();FN.add(eb);box(0.035,0.26,0.012,mCopper,0.74,0.72,0.03,eb);[0.62,0.82].forEach(v=>box(0.035,0.03,0.03,mRed,0.74,v,0.02,eb));info(eb,'earth');
+box(0.08,0.12,0.07,M(0x4a3426),1.58,2.65,0.045,FN);
+const eb=new THREE.Group();FN.add(eb);box(0.035,0.28,0.012,mCopper,0.74,0.36,0.03,eb);[0.24,0.48].forEach(v=>box(0.035,0.03,0.03,mRed,0.74,v,0.02,eb));for(let k=0;k<6;k++)tube([[0.74,0.27+k*0.04,0.04],[0.6,0.25+k*0.04,0.1],[0.45,0.2+k*0.02,0.15]],0.003,mYellow,eb);info(eb,'earth');
 // ceiling LED under CT-N
 box(0.4,0.05,0.14,mDark,2.5,2.62,D-0.42);box(0.36,0.02,0.12,M(0xffffff,{emissive:0xfff6d8,emissiveIntensity:1}),2.5,2.59,D-0.42);
 // small black box above MTS, red conduit by the window
 box(0.12,0.12,0.07,mBlack,0.5,2.3,0.035,FW);
-{const rc=cyl(0.012,1.3,mRed,FS);rc.position.set(1.08,0.65,0.03);}
+
 // flush MCB box near batteries
-const sdb=new THREE.Group();FS.add(sdb);box(0.35,0.5,0.04,mWhite,2.55,0.85,0.02,sdb);[0.98,0.85,0.72].forEach(v=>box(0.27,0.06,0.02,M(0xdfe3e6),2.55,v,0.05,sdb));info(sdb,'sdb');
+
 
 // ===== equipment =====
 const doors=[]; // {g, open, closed}
@@ -234,7 +238,7 @@ function label(text,obj,offset){labels.push({text,obj,off:offset||new THREE.Vect
 // --- Battery stacks (E wall) ---
 function battStack(u,withBMS,idx){
  const g=new THREE.Group();g.position.set(u,0,0.03);FE.add(g);
- const w=0.526,d=0.796;
+ const w=0.64,d=0.796;
  [[-0.25,-0.18],[0.25,-0.18],[-0.25,0.18],[0.25,0.18]].forEach(([x,z])=>{const f=cyl(0.03,0.08,mGalv,g);f.position.set(w/2+x,0.04,d/2+z);});
  box(w,0.03,d,mWhite,w/2,0.095,d/2,g);
  for(let i=0;i<4;i++){const y=0.11+i*0.276;box(w,0.268,d,mWhite,w/2,y+0.134,d/2,g);const f=box(w-0.06+(i%2?0.03:0),0.24,0.012,mGrille,w/2+(i%2?-0.015:0.0),y+0.134,d+0.006,g);}
@@ -243,18 +247,19 @@ function battStack(u,withBMS,idx){
   const bt=tex(512,180,(c,W2,H2)=>{c.fillStyle='#f4f4f2';c.fillRect(0,0,W2,H2);c.fillStyle='#f2c200';c.fillRect(20,14,120,18);c.fillStyle='#0e3e7a';c.beginPath();c.arc(200,60,24,0,7);c.fill();c.fillStyle='#7cf';c.font='bold 18px sans-serif';c.fillText('100%',184,66);
    [['#1e4fd8',260],['#f2c200',300],['#d32f2f',340]].forEach(([col,x])=>{c.fillStyle=col;c.beginPath();c.arc(x,60,13,0,7);c.fill();});
    c.fillStyle='#ff6a1f';c.fillRect(380,30,40,55);c.fillRect(30,90,46,60);c.fillStyle='#222';c.fillRect(440,30,40,55);c.fillRect(190,100,130,70);c.fillStyle='#555';c.fillRect(205,112,100,46);c.fillStyle='#d32f2f';c.beginPath();c.arc(470,130,16,0,7);c.fill();});
-  box(w,0.167,d,mWhite,w/2,1.305,d/2,g);box(w-0.02,0.16,0.01,M(0xffffff,{map:bt}),w/2,1.305,d+0.006,g);
-  box(w+0.02,0.02,d+0.02,mWhite,w/2,1.395,d/2,g);
+  box(w,0.23,d,mWhite,w/2,1.34,d/2,g);box(w-0.02,0.22,0.01,M(0xffffff,{map:bt}),w/2,1.34,d+0.006,g);
+  box(w+0.02,0.02,d+0.02,mWhite,w/2,1.465,d/2,g);
  }
  info(g,withBMS?'bms':'batt');
- if(withBMS||idx===0)label(withBMS?'بطاريات HV + PDU':'بطاريات HV',g,new THREE.Vector3(w/2,withBMS?1.55:1.35,d/2));
+ if(withBMS||idx===0)label(withBMS?'بطاريات HV + PDU':'بطاريات HV',g,new THREE.Vector3(w/2,withBMS?1.62:1.35,d/2));
  return g;}
-[0.5,1.12,1.74,2.36].forEach((u,i)=>battStack(u,i===3,i));
+[0.10,0.78,1.46,2.14].forEach((u,i)=>battStack(u,i===3,i));
+box(0.28,H,0.12,mWall,3.26,H/2,0.06,FE); // pilaster at the NE corner (frame 22)
 // battery interconnect conduits on top
-tube([[0.76,1.25,0.2],[1.38,1.27,0.22],[2.0,1.25,0.2],[2.62,1.45,0.2]].map(p=>p),0.012,mGrey,FE);
+tube([[0.42,1.25,0.2],[1.1,1.27,0.22],[1.78,1.25,0.2],[2.46,1.45,0.2]].map(p=>p),0.012,mGrey,FE);
 
 // --- Inverter (N wall) ---
-const inv=new THREE.Group();FN.add(inv);
+const inv=new THREE.Group();inv.position.y=0.2;FN.add(inv);
 (function(){
  const u=1.15,w=0.734,d=0.344;
  const body=box(w,0.62,d,mWhite,u,1.74,0.06+d/2,inv);box(w-0.004,0.006,d+0.004,M(0xb9bcbe),u,1.43,0.06+d/2,inv);[[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([sx,sy])=>{const s=cyl(0.008,0.006,mGrey,inv);s.rotation.x=Math.PI/2;s.position.set(u+sx*(w/2-0.03),1.74+sy*0.27,0.06+d+0.004);});
@@ -280,7 +285,7 @@ const inv=new THREE.Group();FN.add(inv);
 })();
 // battery HV (BMS → inverter BAT) in grey flexible conduit — route behind the stack is inferred
 const batRoute=new THREE.Group();FN.add(batRoute);
-[0,0.035].forEach(o=>tube([[0.25+o,1.36,0.55],[0.3+o,1.45,0.35],[0.42+o,1.2,0.06],[0.48,0.9,0.05],[0.6+o,0.72,0.12],[0.86+o,0.78,0.2]],0.02,mGrey,batRoute));
+[0,0.04].forEach(o=>tube([[0.45+o,1.3,0.6],[0.5+o,1.1,0.56],[0.5+o,0.3,0.52],[0.55+o,0.06,0.45],[0.75+o,0.05,0.25],[0.9+o,0.08,0.08],[0.95+o,0.6,0.05],[0.95+o,1.1,0.12],[1.0+o,1.18,0.2]],0.02,mGrey,batRoute));
 info(batRoute,'batRoute');
 
 // --- Generator start panel (N wall) ---
@@ -309,7 +314,7 @@ function mccb(parent,x,y,z,w,h,big){const g=new THREE.Group();g.position.set(x,y
 function phaseCables(parent,x0,dx,yTop,yBot,z,r){[mOrange,mBlue,mYellow,mBlack].forEach((m,i)=>{tube([[x0+i*dx,yTop,z],[x0+i*dx,(yTop+yBot)/2,z+0.02],[x0+i*dx,yBot,z]],r,m,parent);});}
 
 // --- AC distribution board (N wall) ---
-const acb=enclosure(FN,2.98,0.55,1.0,1.55,0.26,true,2.3);
+const acb=enclosure(FN,2.98,0.55,1.0,1.55,0.26,false,2.3);
 (function(){const g=acb.g,u=2.98,z=0.045;
  // upper section: main MCCB 400A + 2× 250A
  mccb(g,u-0.27,1.72,z,0.22,0.3,true);mccb(g,u+0.02,1.72,z,0.17,0.25);mccb(g,u+0.24,1.72,z,0.17,0.25);
@@ -338,7 +343,7 @@ const acb=enclosure(FN,2.98,0.55,1.0,1.55,0.26,true,2.3);
  for(let i=0;i<5;i++){tube([[u-0.45,2.1,0.12+i*0.02],[u-0.47,1.4,0.12],[u-0.45,0.6,0.1],[u-0.4+i*0.03,0.4,0.035]],0.013,mBlack,g);tube([[u+0.45,2.1,0.12+i*0.02],[u+0.47,1.4,0.12],[u+0.45,0.6,0.1],[u+0.4-i*0.03,0.4,0.035]],0.013,mBlack,g);}
  info(g,'acb');info(acb.door,'acb');label('لوحة التوزيع AC',g,new THREE.Vector3(u,2.25,0.15));const s=0.62,u2=3.02,yb=1.0;g.scale.set(s,s,1);g.position.set(u2-u*s,yb-0.55*s,0);})();
 // --- sub-distribution board with smoked glass door (installed after the first survey; seen in 25-12 photo) ---
-const sub=new THREE.Group();FN.add(sub);(function(){const u=2.36;box(0.34,0.78,0.11,mWhite,u,1.56,0.075,sub);box(0.28,0.68,0.012,M(0x15171a,{metalness:.3,roughness:.15}),u,1.56,0.135,sub);box(0.28,0.03,0.014,M(0x3a3d42),u,1.9,0.136,sub);for(let i=0;i<8;i++){const w=cyl(0.004,0.55,i%3?mWhite:(i%2?mRed:mBlue),sub);w.position.set(u-0.1+i*0.028,0.9,0.06);}info(sub,'sub');label('لوحة فرعية',sub,new THREE.Vector3(u,2.05,0.1));})();
+const sub=new THREE.Group();FN.add(sub);(function(){const u=2.19;box(0.45,0.78,0.11,mWhite,u,1.56,0.075,sub);box(0.37,0.68,0.012,M(0x15171a,{metalness:.3,roughness:.15}),u,1.56,0.135,sub);box(0.37,0.03,0.014,M(0x3a3d42),u,1.9,0.136,sub);for(let i=0;i<8;i++){const w=cyl(0.004,0.6,i%3?mWhite:(i%2?mRed:mBlue),sub);w.position.set(u+0.12+i*0.012,0.87,0.06);}info(sub,'sub');label('لوحة فرعية',sub,new THREE.Vector3(u,2.05,0.1));})();
 
 // --- MTS / changeover board (S wall) ---
 const mts=enclosure(FW,0.85,0.55,0.85,1.45,0.3,true,1.45);
@@ -381,6 +386,7 @@ const dcb=new THREE.Group();FS.add(dcb);
  [u-0.13,u+0.1].forEach(x=>tube([[x,1.385,0.13],[x,1.3,0.13],[u+(x<u?-0.04:0.04),1.215,0.11]],0.004,mYellow,dcb));
  [u-0.09,u-0.07,u+0.01,u+0.03].forEach((x,k)=>tube([[x,1.375,0.13],[x,1.29,0.12],[x+(k<2?-0.06:0.12),1.24,0.11]],0.005,k%2?mBlack:mRed,dcb));
  box(0.22,0.016,0.01,mCopper,u,1.21,0.105,dcb);for(let k=0;k<8;k++){const b=cyl(0.005,0.012,mGalv,dcb);b.rotation.x=Math.PI/2;b.position.set(u-0.09+k*0.026,1.21,0.112);}
+  {const fr=M(0xf4f5f3);box(0.46,0.03,0.02,fr,u,2.24,0.17,dcb);box(0.46,0.03,0.02,fr,u,1.16,0.17,dcb);box(0.03,1.1,0.02,fr,u-0.215,1.7,0.17,dcb);box(0.03,1.1,0.02,fr,u+0.215,1.7,0.17,dcb);const gl=box(0.4,1.05,0.006,M(0xdfeef5,{transparent:true,opacity:.22,roughness:.05}),u,1.7,0.172,dcb);doors.push({cover:gl});}
   info(dcb,'dcb');label('لوحة DC للألواح',dcb,new THREE.Vector3(u,2.4,0.1));})();
 // leaning spare enclosure door near window (as seen on site)
 // ===== info cards =====
@@ -405,6 +411,7 @@ const INFO={
  batRoute:['كابل البطارية HV',['من BMS لمدخل BAT بالإنفرتر داخل خرطوم رمادي مرن','المسار خلف العمود مستنتج — للتأكيد']],
  trayHi:['ترانك السقف',['ترانك 400 مم فوق جدار الباب، بينزل بكوع عند زاوية لوحة AC','تفريعة 200 مم بتمشي قبال جدار الإنفرتر (بعيدة ~30 سم عن الحيط) وبتنزل بميل 45° للرايزر','معلّق بقضبان مسننة وستراتات، أسفله على ~2.72 م','بيحمل كوابل DC من لوحة DC للإنفرتر']],
  sub:['لوحة توزيع فرعية',['لوحة بيضاء بباب زجاج داكن بين لوحة تشغيل المولدات ولوحة AC','ركّبت بعد المسح الأول (ظاهرة بصورة 25-12)','الوظيفة والقواطع: للتأكيد']],
+ riserCtl:['رايزر الزاوية (كوابل تحكم)',['ترانك عمودي بزاوية جدار الإنفرتر مع جدار MTS','فيه حزمة كوابل تحكم بيضاء نازلة من ترانك السقف خلف لوحة AC (صورة 25-12)']],
  riserFeed:['رايزر كوابل التغذية',['ترانك عمودي جنب لوحة MTS، مليان كوابل سوداء (صورة 25-12)','على الأرجح تغذية المولدات والدولة إلى MTS — للتأكيد']],
  trayLo:['الترانك الجداري السفلي',['ترانكين فوق بعض مثبتين عالجدار (مش عالأرض)، من 3 سم لـ 53 سم؛ الكوابل بالعلوي والأرضي بالسفلي','جدار الإنفرتر من الرايزر لزاوية الباب، ثم جدار الباب لتحت الـ MTS ويوقف قبل الباب','كوابل AC بس (إنفرتر ↔ MTS ↔ لوحة AC) مربوطة بأربطة بيضا + أرضي أصفر']]
 };
