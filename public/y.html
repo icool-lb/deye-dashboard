@@ -74,6 +74,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
   <img src="/logo-full.png" alt="iCOOL" class="icl" onerror="this.src='/icool-logo.png'">
 </header>
 <main id="app"><div class="sk"></div><div class="sk"></div></main>
+<script src="flow.js"></script>
 <script>
 const P = new URLSearchParams(location.search), G = P.get("g") || "", T = P.get("t") || "";
 const KEY = "ygs:" + G;
@@ -230,6 +231,15 @@ async function loadPv(force) {
   pvAt = Date.now();
   try { const j = await api("pv"); if (!j) return; for (const s of j.sites) { PV[s.id] = s; const el = $("pv-" + s.id); if (el) el.innerHTML = pvHtml(s); } } catch (e) { pvAt = 0; }
 }
+const FLOW = {};
+function drawFlow(id) { const el = $("flowBox"), f = FLOW[id]; if (!el || !f || String(curSite()) !== String(id)) return; if (f.error) { el.innerHTML = `<div class="muted">${esc(f.error)}</div>`; return; } try { icoolFlow(el, f.flow); } catch (e) { el.innerHTML = `<div class="muted">تعذر عرض الشاشة</div>`; } }
+async function loadFlow(id, force) {
+  if (FLOW[id]) drawFlow(id);
+  if (!force && FLOW[id] && Date.now() - FLOW[id].at < 50e3) return;
+  try { const j = await api("flow", { id }); if (!j) return; FLOW[id] = j.flow && j.flow.ok ? { flow: j.flow, at: Date.now() } : { error: "لا قراءة من الإنفرتر الآن", at: Date.now() }; }
+  catch (e) { FLOW[id] = { error: e.message, at: Date.now() }; }
+  drawFlow(id);
+}
 let LAST = null, EVENTS = null;
 const curSite = () => { const m = /s=(\d+)/.exec(location.hash); return m ? m[1] : null; };
 function go(id) { location.hash = id ? "s=" + id : ""; }
@@ -267,7 +277,7 @@ function render(first) {
   const j = LAST; if (!j) return;
   const id = curSite(), x = id && j.sites.find((s) => String(s.id) === id);
   if (x) {
-    app.innerHTML = `<button class="back" onclick="go('')">→ كل المشاريع</button>` + banner(issues(x).concat(sensIssues(x.id)), j.at) + siteCard(x) +
+    app.innerHTML = `<button class="back" onclick="go('')">→ كل المشاريع</button>` + banner(issues(x).concat(sensIssues(x.id)), j.at) + `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🖥️ شاشة النظام الآن</h3><button class="back" style="margin:0;padding:5px 10px" onclick="loadFlow('${x.id}',1)">↻</button></div><div id="flowBox" style="margin-top:6px"><div class="muted">جاري القراءة من الإنفرتر…</div></div></div>` + siteCard(x) +
       `<div class="card" id="wxBox"><h3>🌤️ الطقس والبرق — ${esc(x.label)}</h3><div class="muted">…</div></div>
       <div class="card"><h3>📍 موقع المشروع</h3>${x.lat ? `<div class="muted ltr" style="text-align:right">${x.lat.toFixed(5)}, ${x.lng.toFixed(5)} · <a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank">فتح على الخريطة</a></div>
         <label class="muted">أرسل الموقع إلى رقم واتساب</label><input class="in ltr" id="waNum" type="tel" inputmode="tel" placeholder="مثال 03 123 456" value="${esc(waSaved())}" style="font-size:16px">
@@ -275,7 +285,7 @@ function render(first) {
         <div class="note">اتركه فارغاً لتختار جهة الاتصال من واتساب.</div>` : `<div class="muted">موقع النظام غير محدد.</div>`}</div>
       <div class="card"><h3>📋 أحداث ${esc(x.label)}</h3><ul class="list" id="evList"><li class="muted">…</li></ul></div>
       <footer>المراقبة والصيانة من iCOOL · للطوارئ <a class="ltr" href="tel:+9613715512">03 715 512</a></footer>`;
-    loadEvents(x.label); loadPv(false); loadWx(x.id);
+    loadEvents(x.label); loadPv(false); loadWx(x.id); loadFlow(x.id);
     return;
   }
   const all = j.sites.flatMap(issues).concat(sensIssues(null));
