@@ -187,7 +187,7 @@ function cntHtml(x) {
     <div class="kpi"><b class="ltr">${m.pvKwh}</b><span>☀️ إنتاج الشهر kWh</span></div>
     <div class="kpi ok"><b class="ltr">$${m.savedUsd}</b><span>💰 وفّرت الألواح هذا الشهر ≈ ${m.savedL} L مازوت</span></div></div>
     <div class="note">${c.since > new Date().toISOString().slice(0, 8) + "01" ? `ساعات المولد والدولة والمازوت تُحسب منذ ${esc(c.since)}. ` : ""}المازوت تقديري: ${c.lpk} L لكل kWh × $${c.price} لليتر.${t.peak ? ` أعلى حمل اليوم ${t.peak} kW.` : ""}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report)}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow)}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn blue" style="font-size:13px;padding:8px 12px" href="${esc(L.report + "&ses=" + encodeURIComponent(store.get() || ""))}" target="_blank">📄 تقرير ${esc(L.prevM)}</a><a class="btn" style="font-size:13px;padding:8px 12px;background:#fff;color:var(--blue);border:1px solid var(--blue)" href="${esc(L.reportNow + "&ses=" + encodeURIComponent(store.get() || ""))}" target="_blank">📄 الشهر الحالي</a><a class="btn" style="font-size:13px;padding:8px 12px" href="${esc(L.mnt)}" target="_blank">🛠️ طلب صيانة</a></div></div>`;
 }
 let WX = null, WXAT = 0;
 const WXS = (id) => WX && WX.sites.find((w) => String(w.id) === String(id));
