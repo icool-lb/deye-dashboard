@@ -58,9 +58,7 @@ const $ = (id) => document.getElementById(id);
 const f = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? "—" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const AR = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
-function gses() { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("ygs:")) return localStorage.getItem(k) || ""; } } catch (e) {} return ""; }
-const GS = gses(), GSQ = GS ? "&ses=" + encodeURIComponent(GS) : "";
-async function api(fn, extra = "") { const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=${fn}${extra}${GSQ}`); const j = await r.json(); if (!j.ok) throw new Error(j.error || "خطأ"); return j; }
+async function api(fn, extra = "") { const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=${fn}${extra}`); const j = await r.json(); if (!j.ok) throw new Error(j.error || "خطأ"); return j; }
 let info = null, charts = {};
 function chart(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
 async function init() {
@@ -83,7 +81,7 @@ async function init() {
       ${lc ? locCard(false) : ""}
       <div class="card"><h3>اليوم</h3><canvas id="dc" height="200"></canvas></div>
       <div class="card"><h3>الإنتاج الشهري</h3><canvas id="mc" height="200"></canvas><div id="msum" style="margin-top:8px"></div></div>
-      <div class="card" style="text-align:center"><a class="btn" href="/api/report?id=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}${GSQ}&month=${month}&price=${info.price}" target="_blank">📄 تقرير شهر ${AR[lm.getMonth()]}</a></div>
+      <div class="card" style="text-align:center"><a class="btn" href="/api/report?id=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&month=${month}&price=${info.price}" target="_blank">📄 تقرير شهر ${AR[lm.getMonth()]}</a></div>
       ${safetyCard()}`;
     loadWx(); loadReqs();
     if (location.hash === "#mnt") { openReq(); setTimeout(() => $("mnt").scrollIntoView({ behavior: "smooth" }), 300); }
@@ -153,7 +151,7 @@ function showMap(lat, lng, z) {
 async function locSave() {
   if (!lpos) return; $("locSave").disabled = true;
   try {
-    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=loc${GSQ}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(lpos) });
+    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=loc`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(lpos) });
     const j = await r.json(); if (!j.ok) throw new Error(j.error);
     info.loc = { ...(info.loc || {}), lat: lpos.lat, lng: lpos.lng, approx: false, confirmed: true, at: new Date().toISOString() };
     $("locC").outerHTML = `<div class="card" id="locC"><h3>📍 موقع النظام</h3><div style="color:#1a7a48;font-weight:700">✅ شكراً، تم حفظ موقع نظامك. ستصلك إنذارات العواصف والطقس لهذا الموقع.</div></div>`;
@@ -215,7 +213,7 @@ async function sendReq() {
   try { localStorage.setItem("icoolReq", JSON.stringify({ name: b.name, phone: b.phone })); } catch (e) {}
   $("rqSend").disabled = true; $("rqMsg").innerHTML = `<div class="muted">جاري الإرسال…</div>`;
   try {
-    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=mreq${GSQ}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+    const r = await fetch(`/api/portal?s=${encodeURIComponent(S)}&t=${encodeURIComponent(T)}&op=mreq`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
     const j = await r.json(); if (!j.ok) throw new Error(j.error);
     $("reqF").innerHTML = `<div class="alert low" style="margin-top:10px">✅ تم إرسال طلبك رقم <b>#${j.id}</b> إلى فريق iCOOL، وسنتواصل معك قريباً.<div style="margin-top:8px"><a class="btn2" href="${j.wa}" target="_blank">💬 أرسل نسخة على واتساب أيضاً</a></div></div>`;
     loadReqs();
